@@ -58,7 +58,7 @@ function Tiendas() {
                   {t.simulada && <Badge estado="propuesta">Ejemplo</Badge>}
                 </div>
                 <p className={estilos.suave}>
-                  {t.rubro_nombre || t.rubro || 'Rubro por definir'} · {hace(t.ultima)}
+                  {t.rubro_nombre || t.rubro || 'Rubro por definir'} · {t.movimientos} {t.movimientos === 1 ? 'movimiento' : 'movimientos'} · {hace(t.ultima)}
                   {t.etapa !== 'listo' && ' · registrándose'}
                 </p>
                 <dl className={propios.datos}>
