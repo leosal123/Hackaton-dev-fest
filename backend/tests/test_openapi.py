@@ -39,7 +39,7 @@ def test_comando_documentado_como_union_discriminada_por_tipo():
 
 def test_eventos_sse_son_componentes_aunque_no_haya_endpoint():
     esquema = main.app.openapi()
-    for nombre in ("PayloadEjecucion", "EjecucionInicio", "EjecucionPaso", "EjecucionFin", "TokensEjecucion"):
+    for nombre in ("PayloadInicio", "PayloadPaso", "PayloadFin", "Herramienta", "EjecucionInicio", "EjecucionPaso", "EjecucionFin", "TokensEjecucion"):
         assert nombre in esquema["components"]["schemas"], nombre
     assert "/api/panel/eventos" not in esquema["paths"]
 

@@ -270,7 +270,7 @@
       "EjecucionFin": {
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/PayloadEjecucion"
+            "$ref": "#/components/schemas/PayloadFin"
           },
           "event": {
             "const": "ejecucion.fin",
@@ -294,7 +294,7 @@
       "EjecucionInicio": {
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/PayloadEjecucion"
+            "$ref": "#/components/schemas/PayloadInicio"
           },
           "event": {
             "const": "ejecucion.inicio",
@@ -318,7 +318,7 @@
       "EjecucionPaso": {
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/PayloadEjecucion"
+            "$ref": "#/components/schemas/PayloadPaso"
           },
           "event": {
             "const": "ejecucion.paso",
@@ -456,6 +456,63 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Herramienta": {
+        "additionalProperties": false,
+        "properties": {
+          "estado": {
+            "enum": [
+              "propuesta",
+              "aceptada",
+              "descartada"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "motivo": {
+            "anyOf": [
+              {
+                "enum": [
+                  "fuera_de_catalogo",
+                  "cantidad_invalida",
+                  "monto_invalido",
+                  "datos_incompletos",
+                  "herramienta_desconocida",
+                  "limite_excedido"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Motivo"
+          },
+          "nombre": {
+            "enum": [
+              "registrar_venta",
+              "registrar_fiado",
+              "registrar_abono",
+              "registrar_compra",
+              "registrar_gasto",
+              "ajustar_stock",
+              "crear_producto",
+              "consultar_tipo_boleta",
+              "pedir_confirmacion",
+              "responder",
+              "desconocida"
+            ],
+            "title": "Nombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre",
+          "estado",
+          "motivo"
+        ],
+        "title": "Herramienta",
         "type": "object"
       },
       "ItemBoleta": {
@@ -880,7 +937,162 @@
         "title": "PanelVacio",
         "type": "object"
       },
-      "PayloadEjecucion": {
+      "PayloadFin": {
+        "additionalProperties": false,
+        "properties": {
+          "agente": {
+            "const": null,
+            "title": "Agente",
+            "type": "null"
+          },
+          "estado": {
+            "enum": [
+              "ok",
+              "error"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "herramientas": {
+            "const": null,
+            "title": "Herramientas",
+            "type": "null"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "modelo": {
+            "const": null,
+            "title": "Modelo",
+            "type": "null"
+          },
+          "ms": {
+            "minimum": 0,
+            "title": "Ms",
+            "type": "integer"
+          },
+          "paso": {
+            "const": 0,
+            "title": "Paso",
+            "type": "integer"
+          },
+          "resumen": {
+            "maxLength": 300,
+            "title": "Resumen",
+            "type": "string"
+          },
+          "tienda": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Tienda",
+            "type": "string"
+          },
+          "tokens": {
+            "$ref": "#/components/schemas/TokensEjecucion"
+          },
+          "ts": {
+            "minimum": 0,
+            "title": "Ts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "tienda",
+          "resumen",
+          "ts",
+          "agente",
+          "modelo",
+          "ms",
+          "tokens",
+          "estado",
+          "paso",
+          "herramientas"
+        ],
+        "title": "PayloadFin",
+        "type": "object"
+      },
+      "PayloadInicio": {
+        "additionalProperties": false,
+        "properties": {
+          "agente": {
+            "const": null,
+            "title": "Agente",
+            "type": "null"
+          },
+          "estado": {
+            "const": "en_curso",
+            "title": "Estado",
+            "type": "string"
+          },
+          "herramientas": {
+            "const": null,
+            "title": "Herramientas",
+            "type": "null"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "modelo": {
+            "const": null,
+            "title": "Modelo",
+            "type": "null"
+          },
+          "ms": {
+            "const": 0,
+            "title": "Ms",
+            "type": "integer"
+          },
+          "paso": {
+            "const": 0,
+            "title": "Paso",
+            "type": "integer"
+          },
+          "resumen": {
+            "maxLength": 300,
+            "title": "Resumen",
+            "type": "string"
+          },
+          "tienda": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Tienda",
+            "type": "string"
+          },
+          "tokens": {
+            "const": null,
+            "title": "Tokens",
+            "type": "null"
+          },
+          "ts": {
+            "minimum": 0,
+            "title": "Ts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "tienda",
+          "resumen",
+          "ts",
+          "agente",
+          "modelo",
+          "ms",
+          "tokens",
+          "estado",
+          "paso",
+          "herramientas"
+        ],
+        "title": "PayloadInicio",
+        "type": "object"
+      },
+      "PayloadPaso": {
         "additionalProperties": false,
         "properties": {
           "agente": {
@@ -902,6 +1114,21 @@
             ],
             "title": "Estado",
             "type": "string"
+          },
+          "herramientas": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Herramienta"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Herramientas"
           },
           "id": {
             "maxLength": 64,
@@ -926,7 +1153,7 @@
             "type": "integer"
           },
           "paso": {
-            "minimum": 0,
+            "minimum": 1,
             "title": "Paso",
             "type": "integer"
           },
@@ -960,16 +1187,17 @@
         "required": [
           "id",
           "tienda",
+          "resumen",
+          "ts",
           "agente",
           "modelo",
           "ms",
           "tokens",
           "estado",
-          "resumen",
           "paso",
-          "ts"
+          "herramientas"
         ],
-        "title": "PayloadEjecucion",
+        "title": "PayloadPaso",
         "type": "object"
       },
       "PerfilVista": {

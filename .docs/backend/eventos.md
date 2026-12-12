@@ -1,48 +1,82 @@
 # Eventos de traza de ejecución (SSE)
 
-Contrato de los eventos que el panel consume en vivo. Los modelos viven en `backend/eventos.py` y se publican como componentes en `backend/openapi.json` (`PayloadEjecucion`, `TokensEjecucion`, `EjecucionInicio`, `EjecucionPaso`, `EjecucionFin`). El endpoint `GET /api/panel/eventos` lo implementa la tarea A5; hoy solo existe el contrato.
+Contrato de los eventos que el panel consume en vivo. Los modelos viven en `backend/eventos.py` y se publican como componentes en `backend/openapi.json` (`PayloadInicio`, `PayloadPaso`, `PayloadFin`, `Herramienta`, `TokensEjecucion`, `EjecucionInicio`, `EjecucionPaso`, `EjecucionFin`). El endpoint `GET /api/panel/eventos` lo implementan las tareas A5 y siguientes; hoy solo existe el contrato. Las invariantes de cada payload se validan en los modelos.
 
 ## Trama
-
-Cada evento es una trama SSE estándar:
 
 ```
 id: 42
 event: ejecucion.paso
-data: {"id":"3f9c1a7e","tienda":"a1b2c3d4e5f6","agente":"orquestador","modelo":"gemini-flash-lite","ms":640,"tokens":{"entrada":812,"salida":96},"estado":"ok","resumen":"2 propuestas registradas","paso":2,"ts":1767225600000}
+data: {"id":"3f9c1a7e","tienda":"a1b2c3d4e5f6","agente":"orquestador","modelo":"gemini-flash-lite","ms":640,"tokens":{"entrada":812,"salida":96},"estado":"ok","resumen":"2 propuestas registradas","paso":2,"ts":1767225600000,"herramientas":[{"nombre":"registrar_venta","estado":"propuesta","motivo":null},{"nombre":"registrar_fiado","estado":"propuesta","motivo":null}]}
 ```
 
-- `id:` de la trama: entero monotónico por tienda (no es el `id` del payload). Sirve para reanudar.
-- `event:` uno de `ejecucion.inicio`, `ejecucion.paso`, `ejecucion.fin`.
-- `data:` JSON con el payload `PayloadEjecucion`.
+- `id:` de la trama: `seq` entero monotónico por tienda (no es el `id` del payload). Sirve para reanudar con `Last-Event-ID`.
+- `event:` `ejecucion.inicio`, `ejecucion.paso` o `ejecucion.fin`.
+- `data:` JSON con el payload de ese tipo de evento.
 
-## Payload
+## Modelo de ejecución
 
-| Campo | Tipo | Notas |
-|---|---|---|
-| `id` | string | Id de la ejecución (un mensaje procesado). Común a todos sus eventos. |
-| `tienda` | string | Id público de la tienda (`acceso.id_publico`). Nunca el teléfono. |
-| `agente` | `percepcion` \| `orquestador` \| `validador` \| `persistencia` | Agente al que se refiere el evento. |
-| `modelo` | string \| null | `null` si el agente es determinista. |
-| `ms` | entero >= 0 | Duración acumulada del agente en ese evento. |
-| `tokens` | `{entrada, salida}` \| null | Enteros >= 0; `null` si no hubo llamada a un modelo. |
-| `estado` | `en_curso` \| `ok` \| `omitido` \| `error` | |
-| `resumen` | string (máx. 300) | Texto corto para mostrar en el panel. |
-| `paso` | entero >= 0 | Orden del evento dentro de la ejecución. |
-| `ts` | entero | Milisegundos desde epoch. |
+- `ejecucion.inicio` y `ejecucion.fin` abren y cierran la ejecución completa de un mensaje. Llevan `agente = null`, `modelo = null` y `paso = 0`. `fin` es definitivo.
+- `ejecucion.paso` es la foto completa de un agente. `paso` es la posición del agente en la ejecución (1..n).
+- Percepción y orquestador emiten primero `en_curso` (`ms = 0`, `tokens = null`) y luego el cierre con el mismo `paso`. Validador y persistencia emiten solo el cierre.
+- Si el mensaje no trae media no hay paso de percepción. `omitido` queda para persistencia sin operaciones.
+- El cliente hace upsert por `(id, paso)`. Un `inicio` repetido con el mismo `id` borra los pasos previos de esa ejecución.
+- `id` de la ejecución: HMAC del id de mensaje de WhatsApp (estable entre reintentos). Si no hay `fin` ni eventos nuevos, el cliente muestra la ejecución como interrumpida.
 
-Semántica por tipo de evento (por agente dentro de una ejecución):
+## Payloads
 
-- `ejecucion.inicio`: el agente empieza; `estado = en_curso`, `ms = 0`, `tokens = null`.
-- `ejecucion.paso`: avance intermedio del agente (por ejemplo una llamada a herramienta).
-- `ejecucion.fin`: el agente termina; `estado` es `ok`, `omitido` (por ejemplo percepción con mensaje de solo texto) o `error`, con `ms` y `tokens` finales.
+Campos comunes: `id` (string, 1..64), `tienda` (id público, nunca el teléfono), `resumen` (máx. 300, de plantillas fijas: nunca texto del modelo, del usuario ni de excepciones) y `ts` (ms desde epoch).
 
-## Endpoint (A5)
+| Campo | `ejecucion.inicio` | `ejecucion.paso` | `ejecucion.fin` |
+|---|---|---|---|
+| `agente` | null | `percepcion` \| `orquestador` \| `validador` \| `persistencia` | null |
+| `modelo` | null | string en percepción y orquestador; null en validador y persistencia | null |
+| `ms` | 0 | entero >= 0 | entero >= 0 (total) |
+| `tokens` | null | `{entrada, salida}` o null | `{entrada, salida}` (total) |
+| `estado` | `en_curso` | `en_curso` \| `ok` \| `omitido` \| `error` | `ok` \| `error` |
+| `paso` | 0 | entero >= 1 | 0 |
+| `herramientas` | null | ver abajo | null |
+
+Invariantes de `ejecucion.paso`:
+
+- `en_curso` solo en percepción y orquestador, con `ms = 0` y `tokens = null`.
+- `omitido` solo en persistencia.
+- Validador y persistencia no consumen tokens (`tokens = null`).
+- `herramientas` solo viene en el cierre `ok` de orquestador y validador; en cualquier otro caso es null.
+
+## Herramientas
+
+`herramientas: [{nombre, estado, motivo}]`, sin argumentos. El orquestador y el validador la emiten con el mismo orden y longitud, así que se correlacionan por índice.
+
+- `nombre`: una de las herramientas declaradas (`registrar_venta`, `registrar_fiado`, `registrar_abono`, `registrar_compra`, `registrar_gasto`, `ajustar_stock`, `crear_producto`, `consultar_tipo_boleta`, `pedir_confirmacion`, `responder`) o `desconocida`.
+- `estado`: `propuesta` (orquestador), `aceptada` o `descartada` (validador).
+- `motivo`: null salvo que `estado = descartada`; entonces es uno de `fuera_de_catalogo`, `cantidad_invalida`, `monto_invalido`, `datos_incompletos`, `herramienta_desconocida`, `limite_excedido`.
+
+## Secuencia de ejemplo (mensaje con audio)
+
+```
+inicio                                   paso 0  en_curso
+paso   percepcion   en_curso             paso 1  ms 0
+paso   percepcion   ok                   paso 1  1840 ms  950/60 tokens
+paso   orquestador  en_curso             paso 2  ms 0
+paso   orquestador  ok                   paso 2  640 ms   812/96   [registrar_venta: propuesta, registrar_fiado: propuesta]
+paso   validador    ok                   paso 3  2 ms              [registrar_venta: aceptada, registrar_fiado: descartada (fuera_de_catalogo)]
+paso   persistencia ok                   paso 4  90 ms
+fin                                      paso 0  ok  3100 ms  1762/156 tokens
+```
+
+Con un mensaje de solo texto desaparecen los dos eventos de percepción y los pasos se numeran desde el orquestador (paso 1).
+
+## Fallos
+
+Si un agente falla, su paso y el `fin` se emiten con `estado = error`. Solo si no hay `fin` se reintenta la ejecución, con un nuevo `inicio`.
+
+## Endpoint (implementación posterior)
 
 `GET /api/panel/eventos`
 
 - Autenticación por cabecera `X-Panel-Token` (dueño, solo su tienda) o `X-Panel-Clave` (equipo, con `tienda` como query), con los mismos límites de fallos que `GET /api/panel`.
 - Respuesta `text/event-stream`.
-- Sin `Last-Event-ID`: al conectar reproduce las últimas 20 ejecuciones y luego sigue en vivo.
+- Sin `Last-Event-ID`: al conectar reproduce las últimas 20 ejecuciones y luego sigue en vivo, en orden de `seq`.
 - Con `Last-Event-ID: n`: reanuda con los eventos de `id` mayor que `n`.
 - Latido cada 15 s como comentario SSE (`: ping`).
