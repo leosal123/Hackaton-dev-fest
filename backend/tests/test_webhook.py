@@ -70,37 +70,97 @@ def test_venta_con_rubro_en_el_contexto_de_la_ia(tienda_cafe, chat, enviados, ge
     assert "4 × Capuchino = S/ 36.00" in enviados[-1][1], enviados[-1]
 
 
-def test_foto_de_boleta_pregunta_tipo_y_se_registra_como_compra(tienda_cafe, chat, enviados, gemini, monkeypatch):
-    # 3) Foto de boleta -> pregunta tipo -> el dueño elige "Gasto"
-    gemini.respuestas.append({"intencion": "otro", "respuesta": "ok", "operaciones": [], "confirmacion": None, "transcripcion": "BOLETA", "llamadas": [], "modelo": "m", "ms": 10,
-        "boleta": {"comercio": "Makro", "total": 120.5, "resumen": "Insumos", "sugerencia": "compra", "items": [{"producto": "cafe", "cantidad": 10, "costo_unit": 1.5}]}})
-
+@pytest.fixture
+def enviar_boleta(chat, enviados, gemini, monkeypatch):
     async def descargar_media_falso(mid):
-        return (b"x", "image/jpeg")
+        return b"x", "image/jpeg"
 
     monkeypatch.setattr(whatsapp, "descargar_media", descargar_media_falso)
-    chat.post(type="image", image={"id": "IMG1"})
-    assert enviados[-1][0] == "botones" and "Makro" in enviados[-1][1] and "compra" in enviados[-1][1], enviados[-1]
-    assert [b[0] for b in enviados[-1][2]] == ["bol:compra", "bol:gasto", "bol:venta"]
-    chat.boton("bol:compra")
+
+    def enviar(comercio, total, sugerencia, items, resumen=""):
+        gemini.respuestas.append({
+            "intencion": "otro", "respuesta": "", "operaciones": [], "confirmacion": None,
+            "transcripcion": "BOLETA", "llamadas": [], "modelo": "m", "ms": 10,
+            "boleta": {"comercio": comercio, "total": total, "resumen": resumen, "sugerencia": sugerencia, "items": items},
+        })
+        chat.post(type="image", image={"id": "IMG"})
+        tipo, pregunta, botones = enviados[-1]
+        assert tipo == "botones"
+        return pregunta, {titulo: codigo for codigo, titulo in botones}
+
+    return enviar
+
+
+def test_foto_de_boleta_pregunta_tipo_y_se_registra_como_compra(tienda_cafe, chat, enviados, enviar_boleta):
+    pregunta, botones = enviar_boleta("Makro", 15, "compra", [{"producto": "cafe", "cantidad": 10, "costo_unit": 1.5}], "Insumos")
+    assert "Makro" in pregunta and "compra" in pregunta
+    assert list(botones) == ["Compra (stock)", "Gasto del negocio", "Fue una venta"]
+    compra = botones["Compra (stock)"]
+    chat.boton(compra)
     assert "Compra a Makro" in enviados[-1][1], enviados[-1]
     assert negocio.leer(N)["inventario"]["cafe"]["stock"] == 70
-    chat.boton("bol:compra")
+    chat.boton(compra)
     assert "ya no está pendiente" in enviados[-1][1]
+    assert negocio.leer(N)["inventario"]["cafe"]["stock"] == 70
 
 
-def test_boleta_como_venta_sin_items_del_catalogo_ingresa_por_el_total(tienda_cafe, chat, enviados, gemini, monkeypatch):
-    # 4) Boleta como venta sin ítems del catálogo -> ingreso por el total
-    gemini.respuestas.append({"intencion": "otro", "respuesta": "", "operaciones": [], "confirmacion": None, "transcripcion": "", "llamadas": [], "modelo": "m", "ms": 1,
-        "boleta": {"comercio": "Café Don Pepe", "total": 30.0, "resumen": "2 tostadas", "sugerencia": "venta", "items": []}})
-
-    async def descargar_media_falso(mid):
-        return (b"x", "image/jpeg")
-
-    monkeypatch.setattr(whatsapp, "descargar_media", descargar_media_falso)
-    chat.post(type="image", image={"id": "IMG2"})
-    chat.boton("bol:venta")
+def test_boleta_como_venta_sin_items_del_catalogo_ingresa_por_el_total(tienda_cafe, chat, enviados, enviar_boleta):
+    _, botones = enviar_boleta("Café Don Pepe", 30.0, "venta", [], "2 tostadas")
+    chat.boton(botones["Fue una venta"])
     assert "Venta: 2 tostadas = S/ 30.00" in enviados[-1][1], enviados[-1]
+
+
+def test_boton_de_una_boleta_anterior_no_registra_ni_consume_la_nueva(tienda_cafe, chat, enviados, enviar_boleta):
+    _, botones_anteriores = enviar_boleta("Comercio A", 10, "gasto", [])
+    _, botones_actuales = enviar_boleta("Comercio B", 25, "gasto", [])
+    anterior = botones_anteriores["Gasto del negocio"]
+    actual = botones_actuales["Gasto del negocio"]
+    assert anterior != actual
+    pendiente = negocio.leer(N)["pendiente"]
+
+    chat.boton(anterior)
+    assert "ya no está pendiente" in enviados[-1][1]
+    estado = negocio.leer(N)
+    assert estado["pendiente"] == pendiente and not estado["movimientos"]
+
+    chat.boton(actual)
+    assert "Gasto: Comercio B = S/ 25.00" in enviados[-1][1]
+    chat.boton(actual)
+    assert "ya no está pendiente" in enviados[-1][1]
+    estado = negocio.leer(N)
+    assert estado["pendiente"] is None
+    assert [(m["tipo"], m["monto"]) for m in estado["movimientos"]] == [("gasto", 25)]
+
+
+def test_aclaracion_de_producto_valida_propuesta_y_opcion_antes_de_registrar(tienda_cafe, chat, enviados, gemini):
+    catalogo = negocio.leer(N)["inventario"]
+    opciones = [{"etiqueta": "Capuchino", "producto": "capuchino"}, {"etiqueta": "Latte", "producto": "latte"}]
+    for cantidad in (1, 3):
+        gemini.respuestas.append(agente.validar([
+            llamada("pedir_confirmacion", pregunta="¿Qué café vendiste?", tipo_operacion="venta", cantidad=cantidad, opciones=opciones),
+        ], catalogo))
+    chat.texto("Vendí un café")
+    tipo, _, botones = enviados[-1]
+    assert tipo == "botones"
+    anterior = botones[0][0]
+    chat.texto("Vendí tres cafés")
+    tipo, _, botones = enviados[-1]
+    assert tipo == "botones"
+    actual = botones[1][0]
+    prefijo, referencia, _ = actual.split(":")
+    pendiente = negocio.leer(N)["pendiente"]
+
+    for invalido in (anterior, "conf:0", f"{prefijo}:{referencia}:-1", f"{prefijo}:{referencia}:2", f"bol:{referencia}:gasto"):
+        chat.boton(invalido)
+        assert "ya no está" in enviados[-1][1]
+        estado = negocio.leer(N)
+        assert estado["pendiente"] == pendiente and not estado["movimientos"]
+
+    chat.boton(actual)
+    assert "3 × Latte = S/ 30.00" in enviados[-1][1]
+    estado = negocio.leer(N)
+    assert estado["pendiente"] is None
+    assert [(m["producto"], m["cantidad"]) for m in estado["movimientos"]] == [("latte", 3)]
 
 
 def test_producto_nuevo_se_crea_antes_de_la_venta_que_lo_usa():

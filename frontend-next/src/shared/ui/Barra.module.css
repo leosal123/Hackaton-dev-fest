@@ -1,0 +1,59 @@
+.pista {
+  display: block;
+  height: 0.625rem;
+  overflow: hidden;
+  border-radius: var(--r-s);
+  background: var(--hundido);
+}
+
+.relleno {
+  display: block;
+  height: 100%;
+  border-radius: var(--r-s);
+  background: var(--tono-tinta, var(--marca));
+  transition: width var(--dur-2) var(--ease-salida);
+}
+
+.relleno[data-paso="0"] {
+  width: 0%;
+}
+
+.relleno[data-paso="1"] {
+  width: 10%;
+}
+
+.relleno[data-paso="2"] {
+  width: 20%;
+}
+
+.relleno[data-paso="3"] {
+  width: 30%;
+}
+
+.relleno[data-paso="4"] {
+  width: 40%;
+}
+
+.relleno[data-paso="5"] {
+  width: 50%;
+}
+
+.relleno[data-paso="6"] {
+  width: 60%;
+}
+
+.relleno[data-paso="7"] {
+  width: 70%;
+}
+
+.relleno[data-paso="8"] {
+  width: 80%;
+}
+
+.relleno[data-paso="9"] {
+  width: 90%;
+}
+
+.relleno[data-paso="10"] {
+  width: 100%;
+}

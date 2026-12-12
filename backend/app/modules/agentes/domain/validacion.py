@@ -26,7 +26,7 @@ def _txt(v: Any, largo: int = 80) -> str:
     return str(v or "").strip()[:largo]
 
 
-def validar(llamadas: list[Any], catalogo: dict[str, Any], *, veredictos: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+def validar(llamadas: list[Any], catalogo: dict[str, Any], *, veredictos: list[dict[str, Any]] | None = None, es_foto: bool = False) -> dict[str, Any]:
     marcas: dict[int, str | None] = {}
     ops: list[dict[str, Any]] = []
     descartadas: list[str] = []
@@ -40,9 +40,14 @@ def validar(llamadas: list[Any], catalogo: dict[str, Any], *, veredictos: list[d
         k = _txt(p, 40).lower()
         return k if k in catalogo else None
 
+    # Una foto de compra también debe pasar por la conciliación si el modelo propone una escritura directa.
+    con_boleta = any(c.name == "consultar_tipo_boleta" for c in llamadas)
+    compra_fotografiada = es_foto and not con_boleta and any(c.name == "registrar_compra" for c in llamadas)
+    requiere_confirmacion = con_boleta or compra_fotografiada
+
     # Pasada 1: productos nuevos (el modelo puede llamarlos después de la venta que los usa)
     for indice, c in enumerate(llamadas):
-        if c.name != "crear_producto":
+        if c.name != "crear_producto" or requiere_confirmacion:
             continue
         a = dict(c.args or {})
         nombre, precio = _txt(a.get("nombre"), 40), _monto(a.get("precio_venta"))
@@ -63,6 +68,13 @@ def validar(llamadas: list[Any], catalogo: dict[str, Any], *, veredictos: list[d
     for indice, c in enumerate(llamadas):
         nombre, a = c.name, dict(c.args or {})
         vistas.append({"nombre": nombre, "args": a})
+        if compra_fotografiada and nombre == "registrar_compra":
+            nombre = "consultar_tipo_boleta"
+            a = {**a, "comercio": a.get("proveedor"), "sugerencia": "compra"}
+        if requiere_confirmacion and nombre not in ("consultar_tipo_boleta", "responder"):
+            marcas[indice] = "datos_incompletos"
+            descartadas.append(f"{nombre}: boleta pendiente de confirmación")
+            continue
         cantidad_ops = len(ops)
         confirmacion_anterior = salida["confirmacion"]
         boleta_anterior = salida["boleta"]
@@ -124,19 +136,30 @@ def validar(llamadas: list[Any], catalogo: dict[str, Any], *, veredictos: list[d
             elif nombre == "crear_producto":
                 pass  # ya procesada en la pasada 1
             elif nombre == "consultar_tipo_boleta":
-                total = _monto(a.get("total"))
+                total = None if isinstance(a.get("total"), bool) else _monto(a.get("total"))
+                originales = a.get("items")
                 items = []
-                for it in (a.get("items") or [])[:30]:
-                    p, q = prod(it.get("producto")), _entero(it.get("cantidad"), 1)
-                    if p and q:
-                        item = {"producto": p, "cantidad": q}
-                        if (cu := _monto(it.get("costo_unitario"))):
-                            item["costo_unit"] = cu
-                        items.append(item)
+                if isinstance(originales, list):
+                    for it in originales[:30]:
+                        if not isinstance(it, dict):
+                            continue
+                        cantidad = it.get("cantidad")
+                        p, q = prod(it.get("producto")), _entero(cantidad, 1)
+                        if p and q is not None and not isinstance(cantidad, bool) and float(cantidad) == q:
+                            item = {"producto": p, "cantidad": q}
+                            if it.get("costo_unitario") is not None:
+                                cu = _monto(it["costo_unitario"])
+                                if not cu or isinstance(it["costo_unitario"], bool):
+                                    continue
+                                item["costo_unit"] = cu
+                            items.append(item)
                 if total:
                     sug = a.get("sugerencia") if a.get("sugerencia") in ("compra", "gasto", "venta") else "gasto"
-                    salida["boleta"] = {"comercio": _txt(a.get("comercio"), 60) or "Comercio", "total": total,
-                                        "resumen": _txt(a.get("resumen"), 160), "sugerencia": sug, "items": items}
+                    boleta = {"comercio": _txt(a.get("comercio"), 60) or "Comercio", "total": total,
+                              "resumen": _txt(a.get("resumen"), 160), "sugerencia": sug, "items": items}
+                    if originales is not None and (not isinstance(originales, list) or len(items) != len(originales)):
+                        boleta["detalle_incompleto"] = True
+                    salida["boleta"] = boleta
                 else:
                     descartadas.append("consultar_tipo_boleta: sin total legible")
             elif nombre == "responder":
@@ -153,6 +176,9 @@ def validar(llamadas: list[Any], catalogo: dict[str, Any], *, veredictos: list[d
                     "herramienta_desconocida" if nombre not in NOMBRES else "datos_incompletos"
                 )
 
+    if requiere_confirmacion and not salida["boleta"]:
+        salida["respuesta"] = "No registré la boleta. Reenvía una foto donde se vea el total y el detalle."
+        salida["intencion"] = "otro"
     salida.update({"operaciones": ops, "descartadas": descartadas, "llamadas": vistas})
     if veredictos is not None:
         for indice, llamada in enumerate(llamadas):

@@ -100,6 +100,21 @@ def test_media_se_procesa_antes_de_orquestar(mime):
     assert pasos.index("percepcion") < pasos.index("orquestador") < pasos.index("validador")
 
 
+def test_foto_de_compra_directa_pasa_a_confirmacion():
+    percepcion = ModeloFalso(model="falso-percepcion", respuestas=[texto("Boleta de dos cafés")])
+    propuesta = types.Content(role="model", parts=[
+        types.Part(function_call=types.FunctionCall(name="registrar_compra", args={
+            "total": 100, "items": [{"producto": "cafe", "cantidad": 2, "costo_unitario": 2}],
+        })),
+        types.Part(function_call=types.FunctionCall(name="responder", args={"mensaje": "Listo", "intencion": "compra"})),
+    ])
+    modelo = ModeloFalso(model="falso-orquestador", respuestas=[propuesta, texto("Listo")])
+    resultado = ejecutar(percepcion, modelo, (b"foto-simulada", "image/jpeg"))
+    assert resultado["operaciones"] == []
+    assert resultado["boleta"]["sugerencia"] == "compra"
+    assert resultado["boleta"]["total"] == 100
+
+
 def test_catalogo_invalido_no_genera_operacion():
     resultado = ejecutar(ModeloFalso(model="falso-percepcion", respuestas=[]), orquestador("no_existe"))
     assert resultado["operaciones"] == [] and resultado["descartadas"]

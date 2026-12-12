@@ -27,6 +27,7 @@ from app.modules.acceso import application as acceso
 from app.modules.negocio import application as negocio
 from app.modules.panel.domain import contratos
 from app.modules.trazas import application as trazas
+from app.shared.reloj import ahora_ms
 
 router = APIRouter()
 
@@ -107,15 +108,17 @@ def _autenticar(request: Request, clave: str | None, token: str | None) -> tuple
 
 def _vista_tienda(numero: str, est: dict[str, Any], modo: str) -> dict[str, Any]:
     perfil = est["perfil"]
+    ahora = ahora_ms()
     return {
         "vacio": False, "modo": modo, "id": acceso.id_publico(numero), "simulada": bool(est.get("demo")),
         "perfil": {"etapa": perfil.get("etapa"), "rubro": perfil.get("rubro"),
                    "rubro_nombre": negocio.NOMBRE_RUBRO.get(perfil.get("rubro") or ""), "nombre": perfil.get("nombre")},
         "telefono": negocio.enmascarar(numero),
         "inventario": est["inventario"], "fiados": est["fiados"],
-        "movimientos": est["movimientos"][:80], "alertas": est["alertas"][:10],
+        "movimientos": est["movimientos"][:contratos.LIMITE_HISTORIAL], "alertas": est["alertas"][:10],
+        "kpis": negocio.kpis_hoy(est, ahora),
         "chat": list(reversed(est["chat"][:30])), "traza": est["traza"][:5],
-        "ahora": int(time.time() * 1000),
+        "ahora": ahora,
     }
 
 
@@ -168,16 +171,18 @@ def tiendas(request: Request, x_panel_clave: str | None = Header(None)) -> Any:
     _autenticar(request, x_panel_clave, None)
     _exigir_secreto()
     lista = _cacheado("lista", 4, negocio.listar)
-    fichas = sorted((negocio.ficha(n, e, acceso.id_publico(n)) for n, e in lista), key=lambda f: f["ultima"], reverse=True)
+    ahora = ahora_ms()
+    fichas = sorted((negocio.ficha(n, e, acceso.id_publico(n), ahora) for n, e in lista), key=lambda f: f["ultima"], reverse=True)
     return _sin_cache({
         "tiendas": fichas,
         "totales": {"tiendas": len(fichas), "simuladas": sum(1 for f in fichas if f["simulada"]),
                     "ventas_hoy": round(sum(f["kpis"]["ventas"] for f in fichas), 2),
+                    "ventas_hoy_parciales": any(f["kpis"]["parcial"] for f in fichas),
                     "movimientos": sum(f["movimientos"] for f in fichas)},
         "config": {"registro_abierto": config.ajustes().registro_abierto == "1",
                    "cuota_dia": int(config.ajustes().cuota_dia or 150),
                    "max_tiendas": int(config.ajustes().max_tiendas or 50)},
-        "ahora": int(time.time() * 1000)})
+        "ahora": ahora})
 
 
 def _sesion(request: Request, x_panel_clave: str | None = Header(None), x_panel_token: str | None = Header(None)) -> tuple[str, dict[str, Any] | None]:
