@@ -84,7 +84,7 @@ npm ci
 npm run dev
 ```
 
-Abre http://localhost:5173. La entrada del panel está en `/entrar` y el simulador en `/simulador`.
+Abre http://localhost:5173. La entrada del panel está en `/entrar` y el simulador en `/simulador`. El simulador envía el texto, la foto o el audio a `POST /api/mensaje`. Si cortas la señal, el mensaje queda en una cola local y se reenvía al volver la conexión.
 
 El fragmento `#t=` o `#k=` se guarda en `sessionStorage` y se quita de la URL. Un 401, o un 404 al leer el panel, las tiendas o los eventos, borra la credencial y la caché. Un 429 muestra un aviso y no cierra la sesión. La caché de TanStack Query usa una clave derivada del hash de la credencial, se revalida al volver a la pestaña y hace polling solo cuando el flujo SSE de `/api/panel/eventos` no está conectado.
 
