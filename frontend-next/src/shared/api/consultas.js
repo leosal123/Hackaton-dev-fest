@@ -70,7 +70,8 @@ export function aplicarOptimista(panel, { tipo, datos }) {
     const resto = Math.round((fiados[datos.cliente] - datos.monto) * 100) / 100
     if (resto <= 0) delete fiados[datos.cliente]
     else fiados[datos.cliente] = resto
-    return { ...panel, fiados }
+    const por_cobrar = Math.round(Object.values(fiados).reduce((suma, monto) => suma + monto, 0) * 100) / 100
+    return { ...panel, fiados, kpis: panel.kpis && { ...panel.kpis, por_cobrar } }
   }
   return panel
 }

@@ -11,7 +11,7 @@ import estilos from '../../shared/ui/Pagina.module.css'
 export function PanelDueno({ panel, tienda, soloLectura = false, ejemplo = false, sello }) {
   return (
     <div className={propios.panelDueno}>
-      <Kpis panel={panel} sello={sello} />
+      <Kpis panel={panel} sello={sello} ejemplo={ejemplo} />
       {panel.alertas.length > 0 && (
         <Card rol="stock" aria-label="Alertas">
           <ul className={propios.alertas}>

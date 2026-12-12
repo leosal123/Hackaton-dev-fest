@@ -71,7 +71,8 @@ class Validador(BaseAgent):
                 raise ValueError("Limite de propuestas excedido")
             if sum(c.name == "responder" for c in self.propuestas.llamadas) != 1:
                 raise ValueError("Se requiere exactamente una respuesta del orquestador")
-            resultado = validar(self.propuestas.llamadas, ctx.session.state["catalogo"], veredictos=veredictos)
+            resultado = validar(self.propuestas.llamadas, ctx.session.state["catalogo"], veredictos=veredictos,
+                                es_foto=ctx.session.state.get("es_foto", False))
             if ctx.session.state.get("percepcion"):
                 resultado["transcripcion"] = str(ctx.session.state["percepcion"])[:1000]
         except Exception:
@@ -147,7 +148,8 @@ async def ejecutar_pipeline(texto: str, catalogo: dict[str, Any], fiados: dict[s
     app_name = "gemmype"
     user_id = "solicitud"
     session = await service.create_session(app_name=app_name, user_id=user_id,
-                                           state={"mensaje": texto, "catalogo": catalogo, "fiados": fiados, "perfil": perfil or {}, "percepcion": ""})
+                                           state={"mensaje": texto, "catalogo": catalogo, "fiados": fiados, "perfil": perfil or {}, "percepcion": "",
+                                                  "es_foto": media is not None and media[1].startswith("image/")})
     partes = [types.Part(text=texto or "Interpreta el adjunto como dato comercial.")]
     if media is not None:
         partes.append(types.Part.from_bytes(data=media[0], mime_type=media[1]))

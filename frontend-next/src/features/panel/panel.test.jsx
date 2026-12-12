@@ -19,11 +19,14 @@ async function abrirPanel() {
   return screen.findByRole('heading', { name: 'Bodega Doña Rosa', level: 1 })
 }
 
+let panelRespuesta
+
 beforeEach(() => {
   sessionStorage.clear()
+  panelRespuesta = PANEL
   vi.stubGlobal('fetch', vi.fn((url) => {
     if (String(url).startsWith('/api/tiendas')) return respuestaJson(TIENDAS)
-    if (String(url).startsWith('/api/panel')) return respuestaJson(PANEL)
+    if (String(url).startsWith('/api/panel')) return respuestaJson(panelRespuesta)
     if (String(url).startsWith('/api/salud')) return respuestaJson({ ok: true, gemini: true, modelo: 'gemini' })
     return respuestaJson({ detail: 'no' }, 404)
   }))
@@ -96,7 +99,7 @@ describe('panel del dueño en pantalla ancha', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Copiar CSV' }))
     expect(escribir).toHaveBeenCalledTimes(1)
     expect(escribir.mock.calls[0][0]).toContain('"Fecha","Hora","Tipo"')
-    expect(await screen.findByText(/Copiado/)).toBeInTheDocument()
+    expect(await screen.findByText('CSV copiado con 2 movimientos recientes.')).toBeInTheDocument()
   })
 
   it('avisa si el navegador no deja copiar', async () => {
@@ -105,6 +108,41 @@ describe('panel del dueño en pantalla ancha', () => {
     await abrirPanel()
     await userEvent.click(screen.getByRole('button', { name: 'Copiar CSV' }))
     expect(await screen.findByText(/No se pudo copiar/)).toBeInTheDocument()
+  })
+
+  it.each([81, 120, 201])('muestra S/ %i en ventas aunque las gráficas y el CSV reciban 80 filas', async (ventas) => {
+    simularAncho(true)
+    const escribir = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: escribir } })
+    const movimientos = Array.from({ length: 80 }, (_, i) => ({ ...PANEL.movimientos[0], id: `venta-${i}`, monto: 1 }))
+    panelRespuesta = { ...PANEL, movimientos, kpis: { ...PANEL.kpis, ventas, movimientos: ventas } }
+    await abrirPanel()
+
+    const resumen = screen.getByRole('region', { name: 'Panel del dueño · Hoy' })
+    expect(within(resumen).getByText(`${ventas}.00`)).toBeInTheDocument()
+    expect(screen.getByText(/CSV incluye 80 movimientos recientes/)).toBeInTheDocument()
+    expect(screen.getByText('Detalle de los movimientos recientes de hoy.')).toBeInTheDocument()
+    expect(within(resumen).queryByText(/Totales parciales/)).not.toBeInTheDocument()
+    await userEvent.click(within(resumen).getByRole('button', { name: 'Copiar CSV' }))
+    expect(escribir.mock.calls[0][0].split('\r\n')).toHaveLength(81)
+  })
+
+  it('avisa si el total diario del servidor es parcial', async () => {
+    simularAncho(true)
+    panelRespuesta = { ...PANEL, kpis: { ...PANEL.kpis, parcial: true } }
+    await abrirPanel()
+
+    expect(screen.getByText(/Totales parciales de hoy/)).toBeInTheDocument()
+    expect(screen.getByText('10.00')).toBeInTheDocument()
+  })
+
+  it('muestra el historial sin inventar totales si falta el campo en una respuesta anterior', async () => {
+    simularAncho(true)
+    panelRespuesta = { ...PANEL, kpis: undefined }
+    await abrirPanel()
+
+    expect(screen.getByText('Los totales de hoy no están disponibles.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Movimientos' })).toBeInTheDocument()
   })
 })
 

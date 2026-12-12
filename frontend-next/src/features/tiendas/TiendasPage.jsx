@@ -35,7 +35,9 @@ function Tiendas() {
       {isError && <Aviso tono="stock">Sin conexión: mostrando los últimos datos.</Aviso>}
       <div className={propios.totales}>
         <Stat etiqueta="Tiendas" nota={`${totales.simuladas} de ejemplo`}>{totales.tiendas}</Stat>
-        <Stat etiqueta="Ventas de hoy" rol="ganancia"><Importe valor={totales.ventas_hoy} /></Stat>
+        <Stat etiqueta="Ventas de hoy" rol="ganancia" nota={totales.ventas_hoy_parciales ? 'Total parcial' : undefined}>
+          <Importe valor={totales.ventas_hoy} />
+        </Stat>
         <Stat etiqueta="Movimientos">{totales.movimientos}</Stat>
       </div>
       {tiendas.length === 0 ? (
@@ -65,6 +67,7 @@ function Tiendas() {
                   <div><dt>Por cobrar</dt><dd><Importe valor={t.kpis.por_cobrar} /></dd></div>
                   <div><dt>Productos</dt><dd>{t.productos}</dd></div>
                 </dl>
+                {t.kpis.parcial && <Badge estado="propuesta">Totales de hoy parciales</Badge>}
                 {t.stock_bajo > 0 && <Badge rol="stock">{t.stock_bajo} con stock bajo</Badge>}
               </Card>
             </li>

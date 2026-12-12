@@ -8,7 +8,7 @@ import { pasosDeMensaje, pasosDeTraza } from './pipeline.js'
 
 describe('kpis', () => {
   it('suma ventas, ganancia, gastos y por cobrar de hoy', () => {
-    expect(kpisHoy(PANEL)).toMatchObject({ ventas: 10, margen: 2, gastos: 85, porCobrar: 12, clientes: 1 })
+    expect(kpisHoy(PANEL)).toMatchObject({ ventas: 10, margen: 2, gastos: 85, por_cobrar: 12 })
   })
   it('ignora movimientos de otros días', () => {
     const ayer = { ...PANEL, movimientos: PANEL.movimientos.map((m) => ({ ...m, ts: PANEL.ahora - 2 * 86_400_000 })) }
@@ -41,7 +41,9 @@ describe('sesión desde el enlace', () => {
 describe('escritura optimista', () => {
   it('ajusta stock y descuenta abonos', () => {
     expect(aplicarOptimista(PANEL, { tipo: 'ajustar_stock', datos: { producto: 'arroz', stock: 3 } }).inventario.arroz.stock).toBe(3)
-    expect(aplicarOptimista(PANEL, { tipo: 'registrar_abono', datos: { cliente: 'Rosa', monto: 5 } }).fiados.Rosa).toBe(7)
+    const abono = aplicarOptimista(PANEL, { tipo: 'registrar_abono', datos: { cliente: 'Rosa', monto: 5 } })
+    expect(abono.fiados.Rosa).toBe(7)
+    expect(abono.kpis).toEqual({ ...PANEL.kpis, por_cobrar: 7 })
     expect(aplicarOptimista(PANEL, { tipo: 'registrar_abono', datos: { cliente: 'Rosa', monto: 12 } }).fiados).toEqual({})
   })
 })

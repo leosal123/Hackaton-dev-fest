@@ -40,14 +40,19 @@ class RepoJson(Repositorio):
         self._lock = threading.Lock()
 
     def leer(self, numero: str) -> dict[str, Any] | None:
-        est = _leer().get(numero)
+        # En Windows un lector abierto impide el reemplazo atómico del archivo.
+        with self._lock:
+            est = _leer().get(numero)
         return normalizar(est) if est else None
 
     def contar(self) -> int:
-        return len(_leer())
+        with self._lock:
+            return len(_leer())
 
     def listar(self, limite: int = 200) -> list[tuple[str, dict[str, Any]]]:
-        return [(k, normalizar(v)) for k, v in list(_leer().items())[:limite]]
+        with self._lock:
+            todo = _leer()
+        return [(k, normalizar(v)) for k, v in list(todo.items())[:limite]]
 
     def transaccion(self, numero: str, fn: Callable[[dict[str, Any]], Any]) -> tuple[Any, bool]:
         with self._lock:

@@ -1,5 +1,5 @@
 import { formatearImporte } from '../../shared/format/moneda.js'
-import { ventasPorHora, ventasPorProducto } from '../../shared/negocio/kpis.js'
+import { movimientosDeHoy, ventasPorHora, ventasPorProducto } from '../../shared/negocio/kpis.js'
 import { Barra } from '../../shared/ui/Barra.jsx'
 import { Card } from '../../shared/ui/Card.jsx'
 import estilos from '../../shared/ui/Pagina.module.css'
@@ -8,6 +8,7 @@ import propios from './Panel.module.css'
 export function Resumen({ panel }) {
   const porHora = ventasPorHora(panel)
   const porProducto = ventasPorProducto(panel)
+  const detalleParcial = !panel.kpis || panel.kpis.parcial || panel.kpis.movimientos > movimientosDeHoy(panel).length
   const maxHora = Math.max(1, ...porHora.map((h) => h.monto))
   const maxProducto = Math.max(1, ...porProducto.map((p) => p.monto))
 
@@ -15,8 +16,9 @@ export function Resumen({ panel }) {
     <>
       <Card aria-labelledby="titulo-horas">
         <h2 id="titulo-horas">Ventas por hora</h2>
+        {detalleParcial && <p className={estilos.suave}>Detalle de los movimientos recientes de hoy.</p>}
         {porHora.length === 0 ? (
-          <p className={estilos.suave}>Todavía no hay ventas hoy.</p>
+          <p className={estilos.suave}>{detalleParcial ? 'No hay ventas en este detalle.' : 'Todavía no hay ventas hoy.'}</p>
         ) : (
           <ul className={propios.barras}>
             {porHora.map((h) => (
@@ -26,9 +28,9 @@ export function Resumen({ panel }) {
         )}
       </Card>
       <Card aria-labelledby="titulo-productos">
-        <h2 id="titulo-productos">Lo más vendido hoy</h2>
+        <h2 id="titulo-productos">{detalleParcial ? 'Lo más vendido en los movimientos recientes de hoy' : 'Lo más vendido hoy'}</h2>
         {porProducto.length === 0 ? (
-          <p className={estilos.suave}>Todavía no hay ventas de productos del inventario.</p>
+          <p className={estilos.suave}>{detalleParcial ? 'No hay ventas de productos en este detalle.' : 'Todavía no hay ventas de productos del inventario.'}</p>
         ) : (
           <ul className={propios.barras}>
             {porProducto.map((p) => (
