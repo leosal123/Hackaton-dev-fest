@@ -105,6 +105,7 @@ backend/app/modules/mcp/
 - Una tienda no elige el número de otra: las tools usan el sujeto del token. El caché de las listas es `private`.
 - El cupo se reserva dentro de la transacción y se devuelve al día correcto si hay error de construcción, validación o cancelación antes de guardar. El modelo tiene timeout, el fallo de aviso no pierde la propuesta guardada y el endpoint limita cuerpos a 1 MiB.
 - La carga por túnel completó 200/200 lecturas con concurrencia 20. La idempotencia concurrente pasó 25 repeticiones. `pip-audit` no encontró vulnerabilidades conocidas y Bandit no dejó hallazgos.
+- El cierre en Windows volvió a pasar por Cloudflare Tunnel con Gemini, MCP Inspector y Claude Code. Incluyó carga local y por HTTPS, reapertura del servicio y persistencia de la función aprobada. Los resultados y el alcance están en [la prueba del túnel](../../.docs/mcp/tunel-local.md#cierre-c1c5-en-windows).
 - Documentación en `.docs/mcp/`: `servidor.md`, `funciones-custom.md` y `tunel-local.md`.
 - Engram no está disponible aquí. El cierre queda escrito en este plan.
 
