@@ -1,0 +1,136 @@
+import hashlib
+import hmac
+import json
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+import main
+import negocio
+import panel_api
+import whatsapp
+
+NUMERO = "51900000001"
+SECRETO_META = "secreto-test"
+CLAVE_PANEL = "clave-panel-de-prueba-123"
+CABECERA_ADMIN = {"x-panel-clave": CLAVE_PANEL}
+
+ENTORNO = {
+    "WHATSAPP_VERIFY_TOKEN": "tok-test",
+    "META_APP_SECRET": SECRETO_META,
+    "WHATSAPP_ALLOWED_NUMBERS": NUMERO,
+    "GEMINI_API_KEY": "x",
+    "PANEL_CLAVE": CLAVE_PANEL,
+    "PANEL_SECRETO": "secreto-de-panel-muy-largo-123456",
+    "PUBLIC_URL": "https://demo.example.run.app",
+    "CUOTA_DIA": "40",
+}
+VARIABLES_AUSENTES = ("ENABLE_DEMO_API", "REGISTRO_ABIERTO", "MAX_TIENDAS", "PANEL_NUMERO", "GEMMYPE_STORE")
+
+
+def _limpiar_estado_en_memoria():
+    negocio._cache_conteo.update(ts=0.0, n=0)
+    panel_api._cache.clear()
+    panel_api._fallos_ip.clear()
+    panel_api._fallos_global.clear()
+    whatsapp._ventana.clear()
+
+
+@pytest.fixture(autouse=True)
+def entorno(monkeypatch, tmp_path):
+    for nombre, valor in ENTORNO.items():
+        monkeypatch.setenv(nombre, valor)
+    for nombre in VARIABLES_AUSENTES:
+        monkeypatch.delenv(nombre, raising=False)
+    monkeypatch.setattr(negocio, "RUTA", tmp_path / "estado.json")
+    monkeypatch.setattr(negocio, "USAR_FIRESTORE", False)
+    _limpiar_estado_en_memoria()
+    yield
+    _limpiar_estado_en_memoria()
+
+
+@pytest.fixture
+def enviados(monkeypatch):
+    registro = []
+
+    async def enviar_texto(a, t):
+        registro.append(("texto", t))
+        return True
+
+    async def enviar_botones(a, p, o):
+        registro.append(("botones", p, o))
+        return True
+
+    async def enviar_lista(a, c, b, f):
+        registro.append(("lista", c, f))
+        return True
+
+    monkeypatch.setattr(whatsapp, "enviar_texto", enviar_texto)
+    monkeypatch.setattr(whatsapp, "enviar_botones", enviar_botones)
+    monkeypatch.setattr(whatsapp, "enviar_lista", enviar_lista)
+    return registro
+
+
+class GeminiFalso:
+    def __init__(self):
+        self.respuestas = []
+        self.perfil = None
+
+    async def __call__(self, texto, catalogo, fiados, media=None, perfil=None):
+        self.perfil = perfil
+        return self.respuestas.pop(0)
+
+
+@pytest.fixture
+def gemini():
+    return GeminiFalso()
+
+
+class Conversacion:
+    def __init__(self, cliente, numero=NUMERO):
+        self.cliente, self.numero, self._n = cliente, numero, 0
+
+    def post_de(self, numero, **msg):
+        self._n += 1
+        msg.setdefault("id", f"m{self._n}")
+        msg["from"] = numero
+        cuerpo = json.dumps({"entry": [{"changes": [{"value": {"messages": [msg]}}]}]}).encode()
+        h = {"x-hub-signature-256": "sha256=" + hmac.new(SECRETO_META.encode(), cuerpo, hashlib.sha256).hexdigest()}
+        assert self.cliente.post("/webhook/whatsapp", content=cuerpo, headers=h).status_code == 200
+
+    def post(self, **msg):
+        self.post_de(self.numero, **msg)
+
+    def texto(self, t):
+        self.post(type="text", text={"body": t})
+
+    def lista(self, i):
+        self.post(type="interactive", interactive={"list_reply": {"id": i, "title": "x"}})
+
+    def boton(self, i):
+        self.post(type="interactive", interactive={"button_reply": {"id": i, "title": "x"}})
+
+
+@pytest.fixture
+def cliente_webhook(enviados, gemini):
+    app = FastAPI()
+    app.include_router(whatsapp.crear_router(gemini))
+    app.get("/api/panel")(panel_api.panel)
+    app.get("/api/tiendas")(panel_api.tiendas)
+    return TestClient(app)
+
+
+@pytest.fixture
+def chat(cliente_webhook):
+    return Conversacion(cliente_webhook)
+
+
+@pytest.fixture
+def cliente_app(enviados):
+    return TestClient(main.app)
+
+
+@pytest.fixture
+def chat_app(cliente_app):
+    return Conversacion(cliente_app)
