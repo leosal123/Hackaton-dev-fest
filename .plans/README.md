@@ -6,13 +6,13 @@ Origen: `docs/actividades.md` (12 dic 2026).
 |---|---|---|---|---|
 | [A. Monolito modular + ADK + nube](arquitectura/monolito-modular-adk.md) | 2 | `feat/modular-monolith-adk` | — (bloqueante) | En progreso (A1–A6 en `main`; validacion GCP y A7 pendientes) |
 | [B. Frontend React + Bun](frontend/migracion-react-bun.md) | 1 | `feat/react-frontend` | A2 (contrato API) | En progreso (B1 en `main`, B2 inconclusa en ronda 1; B3–B8 pendientes) |
-| [C. Servidor MCP 2026-07-28](mcp/servidor-mcp-2026-07-28.md) | 3 | `feat/mcp-server` | A3 y A4 | C1–C3 implementadas; integracion pendiente |
+| [C. Servidor MCP 2026-07-28](mcp/servidor-mcp-2026-07-28.md) | 3 | `fix/integracion-mcp-frontend` | A3 y A4 | C1–C4 en integración |
 | [D. CI/CD y escalabilidad en GCP](devops/ci-cd-gcp.md) | CD GCP | `feat/cd-gcp-pipeline` | Infra `gdp-event-y37umq` (D5 depende de A6 y B7) | Pendiente de aprobación (D1–D6) |
 
 ## Estado de las actividades (consolidación de worktrees en `main`)
 - **Plan A (`feat/modular-monolith-adk` → `main`):** A1, A2 y A3 completadas y verificadas (`pytest`, `ruff`, `lint-imports`). Pendientes: A4 (ADK + Vertex AI), A5 (Cloud Tasks + SSE), A6 (corte API-only para nube; el CD automático pasa a Plan D) y A7 (revisión final).
 - **Plan B (`feat/react-frontend` → `main` en `frontend-next/`):** B1 completada; B2 con implementación base completa y ronda 1 iniciada (tonos `fiado`/`persistencia` y `--t-xs`), inconclusa en el resto de correcciones de dictamen/accesibilidad/capturas. Pendientes: cierre de B2 ronda 1 y fases B3–B8 (el CD de Firebase Hosting pasa a Plan D5).
-- **Plan C (`feat/mcp-server`):** C1–C3 implementadas en PR #29; pendiente integracion y validacion.
+- **Plan C (`feat/mcp-server`):** El PR #29 está en `main`. Los cambios adicionales de C1–C4 se integran desde `feat/mcp-c1-c4`.
 - **Plan D (`feat/cd-gcp-pipeline`):** planificado, pendiente de aprobación. D1–D4 habilitan CI y CD automático en `main` hacia Cloud Run desde ya (Etapa 1); D5 desacopla Firebase Hosting + PR Previews cuando cierren A6 y B7 (Etapa 2).
 
 ## Orden de ejecución

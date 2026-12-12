@@ -269,10 +269,11 @@ async def _decir(numero: str, texto: str, visible: str | None = None) -> None:
     negocio.transaccion(numero, lambda e: negocio.log_chat(e, "bot", espejo + ("" if ok else AVISO_NO_ENTREGADO)))
 
 
-async def _decir_botones(numero: str, pregunta: str, opciones: list[tuple[str, str]]) -> None:
+async def _decir_botones(numero: str, pregunta: str, opciones: list[tuple[str, str]]) -> bool:
     ok = await enviar_botones(numero, pregunta, opciones)
     negocio.transaccion(numero, lambda e: negocio.log_chat(
         e, "bot", pregunta + "\n" + " · ".join(f"[{t}]" for _, t in opciones) + ("" if ok else AVISO_NO_ENTREGADO)))
+    return ok
 
 
 def _log_entrada(numero: str, tipo: str, texto: str) -> None:

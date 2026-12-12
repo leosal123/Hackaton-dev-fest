@@ -1,9 +1,9 @@
 # Plan C: servidor MCP (spec 2026-07-28) con funciones declarativas por tienda
 
 - **Actividad:** 3 de `docs/actividades.md`
-- **Rama:** `feat/mcp-server` (tarea nueva)
+- **Rama:** `feat/mcp-c1-c4`
 - **Depende de:** Plan A, fase A3 (módulos `negocio`/`acceso`). El constructor no espera a A4: es un puerto (`usar_constructor`, por defecto Gemini).
-- **Estado:** C1–C3 implementadas y cubiertas por `backend/tests/test_mcp.py`. C5 documentada en `.docs/mcp/`. C4 (túnel, Inspector y Claude) no ejecutada. Engram no registrado.
+- **Estado:** C1–C4 hechas en `feat/mcp-c1-c4`. C5 revisada contra las 7 métricas; la documentación está en `.docs/mcp/`. Engram no está en este entorno, así que el cierre queda en este plan y no en ese registro.
 
 ## Contexto
 El objetivo es que el dueño de la tienda (o un cliente MCP como Claude o Gemini CLI) pueda consultar y operar su negocio. También que pueda pedir funciones nuevas a medida sin que esas funciones afecten al sistema.
@@ -91,17 +91,23 @@ backend/app/modules/mcp/
 - Tests de spec maliciosa: primitiva desconocida, intento de escritura, bucle o límites excedidos, otra tienda.
 - **Commit:** `feat(mcp): add owner-approved declarative custom functions`
 
-### C4. Prueba local con Cloudflare Tunnel (pendiente: no se ejecutó el túnel)
+### C4. Prueba local con Cloudflare Tunnel (hecha el 12 dic 2026)
 1. Correr `uvicorn app.main:app --port 8080`.
 2. Abrir el túnel con `cloudflared tunnel --url http://localhost:8080` y poner el hostname `*.trycloudflare.com` en `MCP_ALLOWED_HOSTS`.
 3. Conectar con MCP Inspector y con `claude mcp add --transport http gemmype https://<host>/mcp --header "Authorization: Bearer <token>"`.
 4. Ejercitar todas las tools, un resource, un prompt y el ciclo proponer → aprobar → invocar de una función custom.
 5. Revisar los logs.
 
-### C5. Code review y cierre (docs hechas; Engram pendiente)
-- Revisión contra las 7 métricas: 1–6 cubiertas por `tests/test_mcp.py` y el contrato de import-linter. La 7 (Inspector y `claude mcp add`) sigue pendiente.
+### C5. Code review y cierre (revisión hecha; sin Engram)
+- Métricas 1 a 6: `tests/test_mcp.py` y el contrato de import-linter. La 7 quedó en el túnel: Inspector CLI y `claude mcp add` conectaron. Sin `GEMINI_API_KEY`, `proponer_funcion` no guarda una spec.
+- La descripción del pedido no se ejecuta. El constructor la trata como dato y `validar_spec` rechaza primitivas fuera de la lista. El aviso de aprobación muestra el texto completo y los pasos, no un recorte de 200 caracteres.
+- Solo se proyecta la fuente elegida y se rechaza antes de copiarla si supera 500 filas. El tope de tiempo se comprueba antes de cada paso y después del último.
+- Una tienda no elige el número de otra: las tools usan el sujeto del token. El caché de las listas es `private`.
+- El cupo se reserva dentro de la transacción y se devuelve al día correcto si hay error de construcción, validación o cancelación antes de guardar. El modelo tiene timeout, el fallo de aviso no pierde la propuesta guardada y el endpoint limita cuerpos a 1 MiB.
+- La carga por túnel completó 200/200 lecturas con concurrencia 20. La idempotencia concurrente pasó 25 repeticiones. `pip-audit` no encontró vulnerabilidades conocidas y Bandit no dejó hallazgos.
+- El cierre en Windows volvió a pasar por Cloudflare Tunnel con Gemini, MCP Inspector y Claude Code. Incluyó carga local y por HTTPS, reapertura del servicio y persistencia de la función aprobada. Los resultados y el alcance están en [la prueba del túnel](../../.docs/mcp/tunel-local.md#cierre-c1c5-en-windows).
 - Documentación en `.docs/mcp/`: `servidor.md`, `funciones-custom.md` y `tunel-local.md`.
-- Engram no está disponible en este entorno; el cierre no quedó registrado ahí.
+- Engram no está disponible aquí. El cierre queda escrito en este plan.
 
 ## Archivos afectados
 - **Nuevos:** `backend/app/modules/mcp/**`, `backend/tests/test_mcp*.py`
