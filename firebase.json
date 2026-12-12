@@ -1,0 +1,31 @@
+{
+  "hosting": {
+    "site": "proyect-mype",
+    "public": "frontend-next/dist",
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          { "key": "X-Content-Type-Options", "value": "nosniff" },
+          { "key": "Referrer-Policy", "value": "no-referrer" },
+          { "key": "X-Frame-Options", "value": "DENY" },
+          { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'" }
+        ]
+      },
+      {
+        "source": "/api/**",
+        "headers": [{ "key": "Cache-Control", "value": "private, no-store" }]
+      }
+    ],
+    "rewrites": [
+      {
+        "source": "/api/**",
+        "run": { "serviceId": "gemmype", "region": "southamerica-east1" }
+      },
+      {
+        "regex": "^/(como-funciona|entrar|terminos|privacidad|panel|tiendas|agentes|simulador|panel\\.html)/?$",
+        "destination": "/index.html"
+      }
+    ]
+  }
+}
