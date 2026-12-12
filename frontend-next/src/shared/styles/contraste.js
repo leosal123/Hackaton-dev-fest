@@ -50,5 +50,8 @@ export function leerTokens(css) {
   for (const [, nombre, claro, oscuro] of css.matchAll(par)) {
     tokens[nombre] = { claro: leerOklch(claro), oscuro: leerOklch(oscuro) }
   }
+  for (const [, nombre, valor] of css.matchAll(/--([\w-]+):\s*(oklch\([^)]*\))\s*;/g)) {
+    tokens[nombre] = { claro: leerOklch(valor), oscuro: leerOklch(valor) }
+  }
   return tokens
 }

@@ -66,6 +66,36 @@ const trazos = {
     </>
   ),
   luna: <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5z" />,
+  flecha: <path d="M4 12h16M14 6l6 6-6 6" />,
+  microfono: (
+    <>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </>
+  ),
+  herramienta: <path d="M20 7.5a4.5 4.5 0 0 1-6 4.2l-7.5 7.5a1.8 1.8 0 0 1-2.7-2.5l7.5-7.5A4.5 4.5 0 0 1 16.5 3l-2.7 2.7.5 2.5 2.5.5z" />,
+  cruz: <path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" />,
+  camisa: <path d="M8.5 3L3 6l2 4.5 3-1V21h8V9.5l3 1L21 6l-5.5-3a3.5 3.5 0 0 1-7 0z" />,
+  libro: (
+    <>
+      <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z" />
+      <path d="M5 17a3 3 0 0 1 3-3h11" />
+    </>
+  ),
+  camara: (
+    <>
+      <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </>
+  ),
+  enviar: <path d="M3 11.5L21 3l-8.5 18-2-7.5z" />,
+  copiar: (
+    <>
+      <rect x="8" y="8" width="12" height="12" rx="2" />
+      <path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
+    </>
+  ),
+  olla: <path d="M4 11h16v5a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4zM2.5 11h19M9 7c0-1.3 1-1.3 1-2.7M14 7c0-1.3 1-1.3 1-2.7" />,
 }
 
 export function Icono({ nombre, tamano = 20 }) {
