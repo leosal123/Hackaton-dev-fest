@@ -28,12 +28,17 @@ Un solo despliegue atiende a todas las tiendas. Cada número de WhatsApp es una 
 
 ```
 backend/
-  main.py          arma la app: cabeceras de seguridad, rutas y frontend estático
-  agente.py        llamada a Gemini y validación de lo que propone
-  whatsapp.py      webhook de Meta, alta de tiendas, comandos y respuestas
-  negocio.py       reglas de negocio y almacenamiento (Firestore o archivo local)
-  acceso.py        enlaces firmados para el panel de cada dueño
-  panel_api.py     rutas del panel en vivo
+  app/
+    main.py        arma la app: cabeceras de seguridad, rutas y frontend estático
+    config.py      única fuente de las variables de entorno (pydantic-settings)
+    shared/        reloj y zona horaria
+    modules/
+      agentes/     llamada a Gemini y validación de lo que propone
+      whatsapp/    webhook de Meta, alta de tiendas, comandos y respuestas
+      negocio/     reglas de negocio y almacenamiento (Firestore o archivo local)
+      acceso/      enlaces firmados para el panel de cada dueño
+      panel/       rutas del panel en vivo
+      trazas/      contrato de los eventos de ejecución
   seed_demo.py     crea o borra tiendas de ejemplo
   tests/           pruebas del webhook y de seguridad
 frontend/
@@ -70,7 +75,7 @@ cd backend
 py -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
 copy .env.example .env
-.\.venv\Scripts\python -m uvicorn main:app --port 8000
+.\.venv\Scripts\python -m uvicorn app.main:app --port 8000
 ```
 
 Completa `.env` con tus valores. Sin `GEMMYPE_STORE` los datos se guardan en `backend/data/estado.json`, así que no hace falta Google Cloud para probar.

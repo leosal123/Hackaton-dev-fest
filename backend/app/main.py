@@ -5,20 +5,20 @@ Arma la aplicación: cabeceras de seguridad, salud, el endpoint del simulador lo
 el webhook de WhatsApp y el panel en vivo. También sirve el frontend, así la demo
 vive en una sola URL de Cloud Run.
 
-    agente.py     Gemini + validación de lo que propone el modelo
-    whatsapp.py   webhook de Meta, alta de tiendas y respuestas por WhatsApp
-    negocio.py    reglas del negocio y almacenamiento (Firestore o archivo local)
-    acceso.py     enlaces firmados para el panel de cada dueño
-    panel_api.py  rutas del panel en vivo
+    modules/agentes   Gemini + validación de lo que propone el modelo
+    modules/whatsapp  webhook de Meta, alta de tiendas y respuestas por WhatsApp
+    modules/negocio   reglas del negocio y almacenamiento (Firestore o archivo local)
+    modules/acceso    enlaces firmados para el panel de cada dueño
+    modules/panel     rutas del panel en vivo
+    modules/trazas    contrato de los eventos de ejecución
 
-Desarrollo local:  py -m uvicorn main:app --reload   (desde backend/, con .env)
+Desarrollo local:  py -m uvicorn app.main:app --reload   (desde backend/, con .env)
 """
 
 from __future__ import annotations
 
 import json
 import logging
-import os
 import posixpath
 from pathlib import Path
 from typing import Any
@@ -26,21 +26,15 @@ from typing import Any
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 
-try:  # .env opcional para desarrollo local
-    from dotenv import load_dotenv
-
-    load_dotenv()
-except ImportError:
-    pass
+from app import config
+from app.modules.agentes.application import MODELO, MensajeRespuesta, consultar_gemini
+from app.modules.panel import application as panel
+from app.modules.trazas.application import agregar_componentes
+from app.modules.whatsapp import application as whatsapp
 
 logging.basicConfig(level=logging.INFO)
-
-import contratos  # noqa: E402
-from app.modules.agentes.application import MODELO, consultar_gemini  # noqa: E402
-from app.modules.panel import application as panel_api  # noqa: E402
-from app.modules.trazas import application as eventos  # noqa: E402
-from app.modules.whatsapp import application as whatsapp  # noqa: E402
 
 MAX_BYTES = 6 * 1024 * 1024  # 6 MB: el cliente ya comprime las fotos a ~150 KB
 MAX_TEXTO = 1000
@@ -49,9 +43,13 @@ MIME_PERMITIDOS = {
     "image/jpeg", "image/png", "image/webp",
     "audio/ogg", "audio/webm", "audio/mpeg", "audio/mp3", "audio/wav", "audio/mp4", "audio/aac",
 }
-ORIGENES = [o.strip() for o in os.getenv(
-    "CORS_ORIGINS", "http://localhost:8000,http://127.0.0.1:8000,http://localhost:5173"
-).split(",") if o.strip()]
+ORIGENES = [o.strip() for o in config.ajustes().cors_origins.split(",") if o.strip()]
+
+
+class SaludRespuesta(BaseModel):
+    ok: bool
+    gemini: bool
+    modelo: str
 
 
 app = FastAPI(title="GemMype API", version="0.1.0")
@@ -75,12 +73,12 @@ async def cabeceras_seguridad(request: Request, call_next: Any) -> Any:
     return respuesta
 
 
-@app.get("/api/salud", response_model=contratos.SaludRespuesta)
+@app.get("/api/salud", response_model=SaludRespuesta)
 def salud() -> dict[str, Any]:
-    return {"ok": True, "gemini": bool(os.getenv("GEMINI_API_KEY")), "modelo": MODELO}
+    return {"ok": True, "gemini": bool(config.ajustes().gemini_api_key.get_secret_value()), "modelo": MODELO}
 
 
-@app.post("/api/mensaje", response_model=contratos.MensajeRespuesta, response_model_exclude_unset=True)
+@app.post("/api/mensaje", response_model=MensajeRespuesta, response_model_exclude_unset=True)
 async def mensaje(
     texto: str = Form(""),
     contexto: str = Form("{}"),
@@ -88,7 +86,7 @@ async def mensaje(
 ) -> dict[str, Any]:
     # Falla cerrado: solo responde con ENABLE_DEMO_API=1 (simulador local). En Cloud Run la URL es pública
     # (Meta debe alcanzar el webhook) y este endpoint no tiene autenticación: cualquiera gastaría tu cuota de Gemini.
-    if os.getenv("ENABLE_DEMO_API", "0") != "1":
+    if config.ajustes().enable_demo_api != "1":
         raise HTTPException(404, "No disponible")
     if len(texto) > MAX_TEXTO or len(contexto) > MAX_CONTEXTO:
         raise HTTPException(413, "Mensaje o contexto demasiado largo.")
@@ -112,20 +110,20 @@ async def mensaje(
 
 
 app.include_router(whatsapp.crear_router(consultar_gemini))
-app.include_router(panel_api.router)
+app.include_router(panel.router)
 
 _openapi_base = app.openapi
 
 
 def _openapi_con_eventos() -> dict[str, Any]:
     esquema = _openapi_base()
-    eventos.agregar_componentes(esquema)
+    agregar_componentes(esquema)
     return esquema
 
 
 app.openapi = _openapi_con_eventos  # type: ignore[method-assign]
 
 # El backend también sirve el frontend: una sola URL para la demo
-FRONTEND = Path(__file__).resolve().parent.parent / "frontend"
+FRONTEND = Path(__file__).resolve().parent.parent.parent / "frontend"
 if FRONTEND.is_dir():
     app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")

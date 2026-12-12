@@ -6,7 +6,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-import main
+from app import main
 from app.modules.acceso import application as acceso
 from app.modules.negocio import application as negocio
 from app.modules.negocio.infrastructure import repo_json

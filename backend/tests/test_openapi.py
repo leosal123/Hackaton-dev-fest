@@ -1,15 +1,21 @@
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from conftest import CABECERA_ADMIN, NUMERO
 from pydantic import TypeAdapter
 
-import contratos
-import main
 import seed_demo
+from app import main
+from app.modules.agentes import application as agentes
+from app.modules.panel.domain import contratos as contratos_panel
 from scripts import exportar_openapi
 
+contratos = SimpleNamespace(
+    SaludRespuesta=main.SaludRespuesta, MensajeRespuesta=agentes.MensajeRespuesta,
+    PanelRespuesta=contratos_panel.PanelRespuesta, TiendasRespuesta=contratos_panel.TiendasRespuesta,
+)
 RUTA = Path(__file__).resolve().parent.parent / "openapi.json"
 
 

@@ -1,6 +1,6 @@
 # Eventos de traza de ejecución (SSE)
 
-Contrato de los eventos que el panel consume en vivo. Los modelos viven en `backend/eventos.py` y se publican como componentes en `backend/openapi.json` (`PayloadInicio`, `PayloadPaso`, `PayloadFin`, `Herramienta`, `TokensEjecucion`, `EjecucionInicio`, `EjecucionPaso`, `EjecucionFin`). El endpoint `GET /api/panel/eventos` lo implementan las tareas A5 y siguientes; hoy solo existe el contrato. Las invariantes de cada payload se validan en los modelos.
+Contrato de los eventos que el panel consume en vivo. Los modelos viven en `backend/app/modules/trazas/domain/eventos.py` y se publican como componentes en `backend/openapi.json` (`PayloadInicio`, `PayloadPaso`, `PayloadFin`, `Herramienta`, `TokensEjecucion`, `EjecucionInicio`, `EjecucionPaso`, `EjecucionFin`). El endpoint `GET /api/panel/eventos` lo implementan las tareas A5 y siguientes; hoy solo existe el contrato. Las invariantes de cada payload se validan en los modelos.
 
 ## Trama
 

@@ -38,5 +38,5 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
 "app/modules/agentes/application.py" = ["E741"]
-"main.py" = ["B008", "B904"]
+"app/main.py" = ["B008", "B904"]
 "app/modules/whatsapp/application.py" = ["B904", "UP035"]

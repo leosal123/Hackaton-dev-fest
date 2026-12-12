@@ -11,7 +11,7 @@ sys.path.insert(0, str(BACKEND))
 
 
 def generar() -> str:
-    from main import app
+    from app.main import app
 
     return json.dumps(app.openapi(), indent=2, ensure_ascii=False, sort_keys=True) + "\n"
 

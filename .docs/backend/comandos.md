@@ -1,6 +1,6 @@
 # Comandos de escritura del panel
 
-`POST /api/panel/comandos`. Esquemas en `backend/openapi.json` (`ComandoAjustarStock`, `ComandoRegistrarAbono`). Implementación: `backend/panel_api.py` y `negocio.ejecutar_comando`, que delega en `negocio.aplicar_ops`.
+`POST /api/panel/comandos`. Esquemas en `backend/openapi.json` (`ComandoAjustarStock`, `ComandoRegistrarAbono`). Implementación: `backend/app/modules/panel/application.py` y `negocio.ejecutar_comando` (`backend/app/modules/negocio/application.py`), que delega en `negocio.aplicar_ops`.
 
 ## Petición
 
