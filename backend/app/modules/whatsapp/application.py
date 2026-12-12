@@ -37,6 +37,7 @@ from app.modules.agentes.application import Seguimiento
 from app.modules.cola import application as cola
 from app.modules.mcp import application as mcp_app
 from app.modules.negocio import application as negocio
+from app.modules.whatsapp.boletas import discrepancia_boleta
 
 log = logging.getLogger("gemmype.wa")
 
@@ -543,6 +544,9 @@ def _registrar_entrada(est: dict[str, Any], r: dict[str, Any], origen: str, text
 
 async def _responder(numero: str, r: dict[str, Any], origen: str, texto_in: str = "", seguimiento: Seguimiento | None = None) -> None:
     ops, conf, bol = r.get("operaciones", []), r.get("confirmacion"), r.get("boleta")
+    # Una propuesta de boleta pendiente nunca se contabiliza antes de la elección.
+    if bol:
+        ops = []
     negocio.transaccion(numero, lambda e: _registrar_entrada(e, r, origen, texto_in))
     if not ops and seguimiento is not None:
         await seguimiento.determinista("persistencia", time.perf_counter(), "omitido", "Sin operaciones comerciales que guardar")
@@ -627,26 +631,29 @@ async def _confirmar(numero: str, boton_id: str) -> None:
         await _decir(numero, aviso)
         return
 
-    def resolver(e: dict[str, Any]) -> list[str] | None:
+    def resolver(e: dict[str, Any]) -> str:
         p = e.get("pendiente")
         if not isinstance(p, dict) or p.get("tipo") != tipo or p.get("referencia") != referencia:
-            return None
+            return aviso
         if es_boleta:
             if eleccion not in BOTONES_BOLETA:
-                return None
+                return aviso
+            error = discrepancia_boleta(p, eleccion, e["inventario"])
+            if error:
+                e["pendiente"] = None
+                return error
             lineas, _ = negocio.aplicar_ops(e, _ops_boleta(p, eleccion), "boleta")
             negocio.log_chat(e, "dueno", f"🔘 Es: {eleccion}", "boton")
         else:
             op = next((o for i, o in enumerate(p["opciones"]) if str(i) == eleccion), None)
             if op is None:
-                return None
+                return aviso
             acc = p["accion"]
             lineas, _ = negocio.aplicar_ops(e, [{"tipo": acc["tipo"], "producto": op["producto"],
                                                  "cantidad": acc["cantidad"], "cliente": acc.get("cliente")}], "confirmación")
             negocio.log_chat(e, "dueno", f"🔘 {op.get('etiqueta') or 'Opción elegida'}", "boton")
         e["pendiente"] = None
-        return lineas
+        exito = "✅ Registrado:" if es_boleta else "✅ Confirmado:"
+        return exito + "\n" + "\n".join(lineas) if lineas else aviso
 
-    lineas = negocio.transaccion(numero, resolver)
-    exito = "✅ Registrado:" if es_boleta else "✅ Confirmado:"
-    await _decir(numero, exito + "\n" + "\n".join(lineas) if lineas else aviso)
+    await _decir(numero, negocio.transaccion(numero, resolver))
