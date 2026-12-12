@@ -8,10 +8,10 @@ from fastapi.testclient import TestClient
 
 import main
 import panel_api
-import whatsapp
 from app.modules.acceso import application as acceso
 from app.modules.negocio import application as negocio
 from app.modules.negocio.infrastructure import repo_json
+from app.modules.whatsapp import application as whatsapp
 
 NUMERO = "51900000001"
 SECRETO_META = "secreto-test"

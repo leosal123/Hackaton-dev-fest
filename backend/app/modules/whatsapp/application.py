@@ -18,7 +18,6 @@ import hashlib
 import hmac
 import json
 import logging
-import os
 import re
 import time
 import unicodedata
@@ -29,13 +28,15 @@ from urllib.parse import urlparse
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
+from pydantic import SecretStr
 
+from app import config
 from app.modules.acceso import application as acceso
 from app.modules.negocio import application as negocio
 
 log = logging.getLogger("gemmype.wa")
 
-VERSION = os.getenv("WHATSAPP_API_VERSION", "v22.0")
+VERSION = config.ajustes().whatsapp_api_version
 GRAPH = f"https://graph.facebook.com/{VERSION}"
 MAX_MEDIA = 6 * 1024 * 1024
 HOSTS_MEDIA = ("fbsbx.com", "facebook.com", "fbcdn.net", "whatsapp.net", "whatsapp.com")
@@ -45,7 +46,8 @@ Consultar = Callable[..., Awaitable[dict[str, Any]]]
 
 
 def _env(nombre: str) -> str:
-    return os.getenv(nombre, "").strip()
+    valor = getattr(config.ajustes(), nombre.lower())
+    return (valor.get_secret_value() if isinstance(valor, SecretStr) else valor).strip()
 
 
 def _permitidos() -> set[str]:
