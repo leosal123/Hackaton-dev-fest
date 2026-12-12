@@ -7,11 +7,13 @@ from mcp import Client
 from mcp.server.auth.middleware.auth_context import auth_context_var
 from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
 from mcp.server.auth.provider import AccessToken
+from mcp.server.mcpserver.exceptions import ToolError
 
 from app.modules.acceso import application as acceso
 from app.modules.mcp import application as mcp_app
 from app.modules.mcp.auth import verificador
 from app.modules.mcp.funciones.interprete import EjecucionRechazada, ejecutar
+from app.modules.mcp.funciones.repositorio import devolver_cupo, proyectar_fuente
 from app.modules.mcp.funciones.spec import validar_spec
 from app.modules.negocio import application as negocio
 
@@ -140,11 +142,42 @@ def test_spec_maliciosa_no_se_guarda_ni_se_ejecuta():
     assert validar_spec({**SPEC, "plan": SPEC["plan"] * 6})
     datos = {"inventario": [{"clave": str(i), "stock": i} for i in range(501)], "movimientos": [], "fiados": []}
     with pytest.raises(EjecucionRechazada):
-        ejecutar(SPEC, datos)
+        ejecutar(SPEC, datos.__getitem__)
     spec_lenta = {**SPEC, "plan": SPEC["plan"] + [{"primitiva": "contar", "args": {}}]}
     marcas = iter([0, 0, 5])
     with pytest.raises(EjecucionRechazada, match="tiempo"):
-        ejecutar(spec_lenta, {"inventario": [{"clave": "cafe", "nombre": "Café", "stock": 1}], "movimientos": [], "fiados": []}, ahora=lambda: next(marcas))
+        ejecutar(spec_lenta, lambda fuente: [{"clave": "cafe", "nombre": "Café", "stock": 1}], ahora=lambda: next(marcas))
+
+
+def test_interprete_mide_tambien_el_ultimo_paso():
+    spec = {**SPEC, "plan": [{"primitiva": "contar", "args": {"fuente": "fiados"}}]}
+    marcas = iter([0, 0, 1.01])
+    with pytest.raises(EjecucionRechazada, match="tiempo"):
+        ejecutar(spec, lambda fuente: [], ahora=lambda: next(marcas))
+
+
+def test_interprete_proyecta_solo_la_fuente_elegida_y_respeta_el_limite():
+    class SinProyectar(dict):
+        def items(self):
+            pytest.fail("No debe proyectar esa fuente")
+
+    filas = SinProyectar({f"p{i}": {} for i in range(501)})
+    estado = {"inventario": filas, "fiados": {"Carlos": 30}}
+
+    def cargar(fuente):
+        return proyectar_fuente(estado, fuente, max_filas=500)
+
+    contar = {**SPEC, "plan": [{"primitiva": "contar", "args": {"fuente": "fiados"}}]}
+    assert ejecutar(contar, cargar) == [{"cantidad": 1}]
+    with pytest.raises(EjecucionRechazada, match="límite de filas"):
+        ejecutar(SPEC, cargar)
+
+
+@pytest.mark.parametrize("valor", ["12", True, float("nan"), 10**400])
+def test_interprete_rechaza_argumento_numerico_invalido(valor):
+    spec = {**SPEC, "input_schema": {**SPEC["input_schema"], "properties": {"minimo": {"type": "number"}}, "required": ["minimo"]}}
+    with pytest.raises(EjecucionRechazada, match="argumento"):
+        ejecutar(spec, lambda fuente: [], {"minimo": valor})
 
 
 def test_cupo_se_reserva_antes_del_constructor_y_limita_llamadas_paralelas(tienda_lista, monkeypatch):
@@ -200,13 +233,73 @@ def test_fallo_o_timeout_del_constructor_devuelve_el_cupo(tienda_lista, monkeypa
     assert negocio.leer(NUMERO)["propuestas_dia"]["n"] == 0
 
 
-def test_propuesta_no_se_lista_y_la_activa_solo_sale_en_su_tienda(tienda_lista, monkeypatch):
+def test_cancelar_propuesta_devuelve_cupo_sin_guardar(tienda_lista, monkeypatch):
+    async def lanzar():
+        inicio = asyncio.Event()
+
+        async def construir(_descripcion):
+            inicio.set()
+            await asyncio.Future()
+
+        monkeypatch.setattr(mcp_app, "_constructor", construir)
+        tarea = asyncio.create_task(mcp_app.proponer(NUMERO, "primera"))
+        await inicio.wait()
+        assert negocio.leer(NUMERO)["propuestas_dia"]["n"] == 1
+        tarea.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await tarea
+
+    asyncio.run(lanzar())
+    est = negocio.leer(NUMERO)
+    assert est["propuestas_dia"]["n"] == 0 and not est["funciones"]
+
+
+def test_devolver_cupo_no_toca_reservas_del_dia_siguiente():
+    est = {"propuestas_dia": {"dia": "2026-12-13", "n": 2}}
+    devolver_cupo(est, "2026-12-12")
+    assert est["propuestas_dia"]["n"] == 2
+    devolver_cupo(est, "2026-12-13")
+    assert est["propuestas_dia"]["n"] == 1
+
+
+def test_respuesta_invalida_del_constructor_no_guarda_ni_consume_cupo(tienda_lista, monkeypatch):
+    async def construir(_descripcion):
+        return {**SPEC, "input_schema": {**SPEC["input_schema"], "required": [["umbral"]]}}
+
+    monkeypatch.setattr(mcp_app, "_constructor", construir)
+    with pytest.raises(ToolError, match="required inválido"):
+        asyncio.run(mcp_app.proponer(NUMERO, "pedido"))
+    est = negocio.leer(NUMERO)
+    assert est["propuestas_dia"]["n"] == 0 and not est["funciones"]
+
+
+@pytest.mark.parametrize("falla_con_excepcion", [False, True])
+def test_propuesta_sigue_pendiente_si_whatsapp_no_confirma(tienda_lista, monkeypatch, falla_con_excepcion):
+    async def avisar(numero, texto, opciones):
+        if falla_con_excepcion:
+            raise RuntimeError("detalle interno")
+        return False
+
+    monkeypatch.setattr(mcp_app, "_constructor", lambda descripcion: _spec_async())
+    monkeypatch.setattr(mcp_app, "_notificar", avisar)
+    respuesta = asyncio.run(mcp_app.proponer(NUMERO, "pedido"))
+    assert "No se pudo confirmar" in respuesta and "detalle interno" not in respuesta
+    assert negocio.leer(NUMERO)["propuestas_dia"]["n"] == 1
+    with pytest.raises(ToolError, match="ya existe"):
+        asyncio.run(mcp_app.proponer(NUMERO, "reintento"))
+    est = negocio.leer(NUMERO)
+    assert est["propuestas_dia"]["n"] == 1
+    assert [f["estado"] for f in est["funciones"].values()] == ["propuesta"]
+
+
+def test_propuesta_no_se_lista_y_la_activa_solo_sale_en_su_tienda(tienda_lista, monkeypatch, chat_app):
     _preparar_otra()
     monkeypatch.setattr(mcp_app, "_constructor", lambda descripcion: _spec_async())
     avisos = []
 
     async def avisar(numero, texto, opciones):
         avisos.append((numero, texto, opciones))
+        return True
 
     monkeypatch.setattr(mcp_app, "_notificar", avisar)
 
@@ -224,7 +317,8 @@ def test_propuesta_no_se_lista_y_la_activa_solo_sale_en_su_tienda(tienda_lista, 
         return [t.name for t in listado.tools]
 
     assert "custom_stock_bajo" not in _correr(NUMERO, nombres)
-    assert mcp_app.resolver_aprobacion(NUMERO, funcion_id, True).startswith("Listo")
+    chat_app.boton(f"fn:ok:{funcion_id}")
+    assert negocio.leer(NUMERO)["funciones"][funcion_id]["estado"] == "activa"
     assert "custom_stock_bajo" in _correr(NUMERO, nombres)
     assert "custom_stock_bajo" not in _correr(OTRA, nombres)
 
@@ -254,6 +348,23 @@ def test_recurso_y_prompt_salen_de_la_tienda_del_token(tienda_lista):
 
 def test_host_ajeno_recibe_403(cliente_app, tienda_lista):
     assert cliente_app.post("/mcp", headers={"host": "evil.example"}).status_code == 403
+
+
+def test_transporte_mcp_moderno_admite_el_host_del_tunel_sin_sesion(cliente_app, tienda_lista, monkeypatch):
+    host = "gemmype.trycloudflare.com"
+    monkeypatch.setenv("MCP_ALLOWED_HOSTS", host)
+    monkeypatch.setenv("MCP_ALLOWED_ORIGINS", f"https://{host}")
+    token = acceso.crear_token(tienda_lista, 0, alcance="mcp")
+    cabeceras = {
+        "Host": host, "Origin": f"https://{host}", "Authorization": f"Bearer {token}",
+        "Accept": "application/json, text/event-stream", "Mcp-Protocol-Version": "2026-07-28", "Mcp-Method": "tools/list",
+    }
+    meta = {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}}
+    cuerpo = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {"_meta": meta}}
+    assert cliente_app.post("/mcp", json=cuerpo, headers={**cabeceras, "Origin": "https://otro.example"}).status_code == 403
+    r = cliente_app.post("/mcp", json=cuerpo, headers=cabeceras)
+    assert r.status_code == 200 and "Mcp-Session-Id" not in r.headers
+    assert len(r.json()["result"]["tools"]) == 10
 
 
 def test_cuerpo_mcp_mayor_a_un_mib_recibe_413(cliente_app, tienda_lista):

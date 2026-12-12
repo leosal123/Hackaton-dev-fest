@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 import secrets
 from collections.abc import Awaitable, Callable
@@ -15,7 +16,7 @@ from app.modules.agentes.application import validar
 from app.modules.mcp.auth import tienda_actual
 from app.modules.mcp.auth import transporte_permitido as transporte_permitido
 from app.modules.mcp.constructor import desde_gemini
-from app.modules.mcp.funciones.interprete import EjecucionRechazada, ejecutar
+from app.modules.mcp.funciones.interprete import MAX_FILAS, EjecucionRechazada, ejecutar
 from app.modules.mcp.funciones.repositorio import (
     TopeFunciones,
     activas,
@@ -24,6 +25,7 @@ from app.modules.mcp.funciones.repositorio import (
     guardar_propuesta,
     por_slug,
     proyeccion,
+    proyectar_fuente,
     reservar_cupo,
 )
 from app.modules.mcp.funciones.spec import slug_de, validar_spec
@@ -34,7 +36,8 @@ HERRAMIENTAS_FIJAS = {
     "registrar_venta", "registrar_gasto", "registrar_abono", "ajustar_stock", "proponer_funcion",
 }
 _CLAVE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
-Notificador = Callable[[str, str, list[tuple[str, str]]], Awaitable[None]]
+_log = logging.getLogger(__name__)
+Notificador = Callable[[str, str, list[tuple[str, str]]], Awaitable[bool]]
 Constructor = Callable[[str], Awaitable[dict[str, Any]]]
 _notificar: Notificador | None = None
 _constructor: Constructor = desde_gemini
@@ -108,7 +111,7 @@ def resumen(numero: str) -> str:
 
 
 def escribir(numero: str, clave: str, herramienta: str, args: dict[str, Any]) -> str:
-    if not _CLAVE.match(clave):
+    if not _CLAVE.fullmatch(clave):
         raise ToolError("idempotency_key inválida")
     if negocio.leer(numero) is None:
         raise ToolError("Tienda no encontrada")
@@ -173,41 +176,46 @@ async def proponer(numero: str, descripcion: str) -> str:
         raise ToolError("Tienda no encontrada")
 
     try:
-        negocio.transaccion(numero, reservar_cupo)
+        dia_reserva = negocio.transaccion(numero, reservar_cupo)
     except TopeFunciones as e:
         raise ToolError(str(e)) from None
 
+    guardada = False
     try:
-        spec = await asyncio.wait_for(_constructor(texto), timeout=_CONSTRUCTOR_TIMEOUT)
-    except Exception:
-        negocio.transaccion(numero, devolver_cupo)
-        raise ToolError("No pude armar una función válida.") from None
-    error = validar_spec(spec)
-    if error:
-        negocio.transaccion(numero, devolver_cupo)
-        raise ToolError(error)
-    slug = slug_de(spec["nombre"])
-    if not slug or slug in HERRAMIENTAS_FIJAS:
-        negocio.transaccion(numero, devolver_cupo)
-        raise ToolError("Ese nombre no está disponible.")
-    funcion_id = secrets.token_hex(4)
-
-    def aplicar(est: dict[str, Any]) -> None:
-        guardar_propuesta(est, spec, slug, funcion_id)
-
-    try:
-        negocio.transaccion(numero, aplicar)
+        try:
+            spec = await asyncio.wait_for(_constructor(texto), timeout=_CONSTRUCTOR_TIMEOUT)
+        except Exception:
+            raise ToolError("No pude armar una función válida.") from None
+        error = validar_spec(spec)
+        if error:
+            raise ToolError(error)
+        slug = slug_de(spec["nombre"])
+        if not slug or slug in HERRAMIENTAS_FIJAS:
+            raise ToolError("Ese nombre no está disponible.")
+        funcion_id = secrets.token_hex(4)
+        negocio.transaccion(numero, lambda est: guardar_propuesta(est, spec, slug, funcion_id))
+        guardada = True
     except TopeFunciones as e:
-        negocio.transaccion(numero, devolver_cupo)
         raise ToolError(str(e)) from None
+    finally:
+        if not guardada:
+            negocio.transaccion(numero, lambda est: devolver_cupo(est, dia_reserva))
+
+    resultado = f"Quedó como propuesta. El dueño tiene que aprobarla antes de usarla. Id: {funcion_id}"
     if _notificar is not None:
         pasos = ", ".join(str(paso.get("primitiva", "")) for paso in spec["plan"])
-        await _notificar(
-            numero,
-            f"¿Apruebas la función {spec['nombre']}?\n{spec['descripcion']}\nPasos: {pasos}",
-            [(f"fn:ok:{funcion_id}", "Aprobar"), (f"fn:no:{funcion_id}", "Rechazar")],
-        )
-    return f"Quedó como propuesta. El dueño tiene que aprobarla antes de usarla. Id: {funcion_id}"
+        try:
+            entregada = await _notificar(
+                numero,
+                f"¿Apruebas la función {spec['nombre']}?\n{spec['descripcion']}\nPasos: {pasos}",
+                [(f"fn:ok:{funcion_id}", "Aprobar"), (f"fn:no:{funcion_id}", "Rechazar")],
+            )
+        except Exception:
+            _log.warning("No se pudo confirmar el envío de la propuesta MCP %s", funcion_id)
+            entregada = False
+        if not entregada:
+            resultado += ". No se pudo confirmar el aviso de aprobación por WhatsApp."
+    return resultado
 
 
 def resolver_aprobacion(numero: str, funcion_id: str, aprobar: bool) -> str:
@@ -222,12 +230,12 @@ def resolver_aprobacion(numero: str, funcion_id: str, aprobar: bool) -> str:
 
 def invocar_custom(numero: str, nombre: str, argumentos: dict[str, Any] | None) -> str:
     est = negocio.leer(numero)
-    fun = por_slug(est, nombre) if est else None
+    fun = por_slug(est, nombre) if est is not None else None
     if fun is None:
         raise ToolError("Función no disponible")
     spec = {k: fun[k] for k in ("nombre", "descripcion", "input_schema", "plan")}
     try:
-        filas = ejecutar(spec, proyeccion(est or {}), argumentos or {})
+        filas = ejecutar(spec, lambda fuente: proyectar_fuente(est or {}, fuente, max_filas=MAX_FILAS), argumentos)
     except EjecucionRechazada as e:
         raise ToolError(str(e)) from None
     return json.dumps(filas, ensure_ascii=False)

@@ -56,8 +56,8 @@ class SaludRespuesta(BaseModel):
     modelo: str
 
 
-async def _avisar_funcion(numero: str, texto: str, opciones: list[tuple[str, str]]) -> None:
-    await whatsapp._decir_botones(numero, texto, opciones)
+async def _avisar_funcion(numero: str, texto: str, opciones: list[tuple[str, str]]) -> bool:
+    return await whatsapp._decir_botones(numero, texto, opciones)
 
 
 mcp_app.configurar_notificador(_avisar_funcion)
