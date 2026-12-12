@@ -1,0 +1,136 @@
+:root {
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  --fondo: light-dark(oklch(0.965 0.008 95), oklch(0.19 0.012 165));
+  --superficie: light-dark(oklch(0.995 0.004 95), oklch(0.24 0.014 165));
+  --hundido: light-dark(oklch(0.935 0.012 95), oklch(0.285 0.016 165));
+  --linea: light-dark(oklch(0.87 0.012 95), oklch(0.34 0.016 165));
+  --borde: light-dark(oklch(0.58 0.025 100), oklch(0.62 0.025 160));
+
+  --texto: light-dark(oklch(0.22 0.02 160), oklch(0.95 0.01 95));
+  --texto-suave: light-dark(oklch(0.44 0.025 150), oklch(0.78 0.02 160));
+
+  --marca: light-dark(oklch(0.45 0.095 165), oklch(0.8 0.17 158));
+  --marca-sobre: light-dark(oklch(0.99 0.005 95), oklch(0.2 0.04 165));
+  --marca-fondo: light-dark(oklch(0.93 0.04 165), oklch(0.3 0.06 160));
+  --foco: light-dark(oklch(0.5 0.17 262), oklch(0.8 0.1 262));
+
+  --stock-tinta: light-dark(oklch(0.45 0.17 30), oklch(0.8 0.114 30));
+  --stock-fondo: light-dark(oklch(0.94 0.029 30), oklch(0.32 0.07 30));
+  --fiado-tinta: light-dark(oklch(0.42 0.086 85), oklch(0.84 0.13 88));
+  --fiado-fondo: light-dark(oklch(0.94 0.05 90), oklch(0.32 0.06 88));
+  --ganancia-tinta: light-dark(oklch(0.43 0.107 155), oklch(0.82 0.15 155));
+  --ganancia-fondo: light-dark(oklch(0.94 0.04 155), oklch(0.31 0.06 155));
+
+  --percepcion-tinta: light-dark(oklch(0.43 0.07 205), oklch(0.82 0.11 205));
+  --percepcion-fondo: light-dark(oklch(0.94 0.035 205), oklch(0.31 0.05 205));
+  --orquestador-tinta: light-dark(oklch(0.44 0.17 268), oklch(0.78 0.11 268));
+  --orquestador-fondo: light-dark(oklch(0.94 0.028 268), oklch(0.32 0.08 268));
+  --validador-tinta: light-dark(oklch(0.44 0.17 350), oklch(0.82 0.12 350));
+  --validador-fondo: light-dark(oklch(0.94 0.035 350), oklch(0.32 0.08 350));
+  --persistencia-tinta: light-dark(oklch(0.42 0.09 55), oklch(0.82 0.1 60));
+  --persistencia-fondo: light-dark(oklch(0.94 0.036 60), oklch(0.32 0.05 60));
+
+  --neutro-tinta: var(--texto-suave);
+  --neutro-fondo: var(--hundido);
+
+  --fuente-texto: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fuente-rotulo: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+
+  --t-xs: 0.8125rem;
+  --t-sm: 0.9375rem;
+  --t-base: 1.0625rem;
+  --t-lg: 1.25rem;
+  --t-xl: 1.625rem;
+  --t-2xl: 2.25rem;
+  --t-3xl: 3rem;
+
+  --interlinea-texto: 1.5;
+  --interlinea-rotulo: 1.1;
+  --medida: 68ch;
+
+  --e-1: 0.25rem;
+  --e-2: 0.5rem;
+  --e-3: 0.75rem;
+  --e-4: 1rem;
+  --e-5: 1.5rem;
+  --e-6: 2rem;
+  --e-7: 3rem;
+  --e-8: 4rem;
+
+  --r-s: 4px;
+  --r-m: 8px;
+  --r-l: 12px;
+
+  --tactil: 2.75rem;
+  --alto-nav: 3.75rem;
+  --alto-cabecera: 3.25rem;
+  --ancho-riel: 14rem;
+
+  --bp-sm: 36rem;
+  --bp-md: 48rem;
+  --bp-lg: 64rem;
+  --bp-xl: 80rem;
+
+  --dur-1: 100ms;
+  --dur-2: 180ms;
+  --dur-3: 300ms;
+  --ease-salida: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-entrada: cubic-bezier(0.7, 0, 0.84, 0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-1: 0.01ms;
+    --dur-2: 0.01ms;
+    --dur-3: 0.01ms;
+  }
+}
+
+[data-tono] {
+  --tono-tinta: var(--neutro-tinta);
+  --tono-fondo: var(--neutro-fondo);
+}
+
+[data-tono="stock"] {
+  --tono-tinta: var(--stock-tinta);
+  --tono-fondo: var(--stock-fondo);
+}
+
+[data-tono="fiado"] {
+  --tono-tinta: var(--fiado-tinta);
+  --tono-fondo: var(--fiado-fondo);
+}
+
+[data-tono="ganancia"] {
+  --tono-tinta: var(--ganancia-tinta);
+  --tono-fondo: var(--ganancia-fondo);
+}
+
+[data-tono="percepcion"] {
+  --tono-tinta: var(--percepcion-tinta);
+  --tono-fondo: var(--percepcion-fondo);
+}
+
+[data-tono="orquestador"] {
+  --tono-tinta: var(--orquestador-tinta);
+  --tono-fondo: var(--orquestador-fondo);
+}
+
+[data-tono="validador"] {
+  --tono-tinta: var(--validador-tinta);
+  --tono-fondo: var(--validador-fondo);
+}
+
+[data-tono="persistencia"] {
+  --tono-tinta: var(--persistencia-tinta);
+  --tono-fondo: var(--persistencia-fondo);
+}
