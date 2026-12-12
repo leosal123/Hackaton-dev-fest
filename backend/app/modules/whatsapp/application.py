@@ -26,13 +26,14 @@ from typing import Any, Awaitable, Callable
 from urllib.parse import urlparse
 
 import httpx
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
 
 from app import config
 from app.modules.acceso import application as acceso
 from app.modules.agentes.application import Seguimiento
+from app.modules.cola import application as cola
 from app.modules.negocio import application as negocio
 
 log = logging.getLogger("gemmype.wa")
@@ -179,7 +180,7 @@ def crear_router(consultar: Consultar) -> APIRouter:
         raise HTTPException(403, "Verificación rechazada")
 
     @router.post("/webhook/whatsapp")
-    async def recibir(request: Request) -> dict[str, bool]:
+    async def recibir(request: Request, fondo: BackgroundTasks) -> dict[str, bool]:
         cuerpo = await request.body()
         if len(cuerpo) > 1_000_000:
             raise HTTPException(413, "Cuerpo demasiado grande")
@@ -189,13 +190,40 @@ def crear_router(consultar: Consultar) -> APIRouter:
             data = json.loads(cuerpo)
         except ValueError:
             raise HTTPException(400, "JSON inválido")
-        # En Cloud Run el CPU se reduce en cuanto se envía la respuesta: el trabajo de fondo
-        # (Gemini, Firestore, respuesta por WhatsApp) quedaría congelado. Por eso se procesa
-        # ANTES de responder. Los reintentos de Meta se descartan por idempotencia (id del mensaje).
-        for entrada in data.get("entry", []):
-            for cambio in entrada.get("changes", []):
-                for m in (cambio.get("value") or {}).get("messages", []):
-                    await procesar(m, consultar)
+        try:
+            tareas = [cola.MensajeTarea(mensaje=m) for entrada in data.get("entry", [])
+                      for cambio in entrada.get("changes", []) for m in (cambio.get("value") or {}).get("messages", [])]
+        except (AttributeError, TypeError, ValidationError):
+            raise HTTPException(400, "Estructura del mensaje invalida") from None
+        if not tareas:
+            return {"ok": True}
+
+        async def procesar_local(mensaje: dict[str, Any]) -> None:
+            await procesar(mensaje, consultar)
+
+        if any(len(tarea.model_dump_json().encode()) > 1_000_000 for tarea in tareas):
+            raise HTTPException(413, "Tarea demasiado grande")
+
+        try:
+            adaptador = cola.crear_cola(fondo, procesar_local)
+            for tarea in tareas:
+                await adaptador.encolar(tarea)
+        except Exception:
+            log.error("No se pudo encolar el lote de WhatsApp")
+            raise HTTPException(503, "Cola no disponible") from None
+        return {"ok": True}
+
+    @router.post("/internal/tareas/procesar", include_in_schema=False)
+    async def worker(request: Request) -> dict[str, bool]:
+        await cola.validar_worker(request.headers.get("authorization", ""))
+        cuerpo = await request.body()
+        if len(cuerpo) > 1_000_000:
+            raise HTTPException(413, "Cuerpo demasiado grande")
+        try:
+            tarea = cola.MensajeTarea.model_validate_json(cuerpo)
+        except ValidationError:
+            raise HTTPException(400, "Tarea invalida") from None
+        await procesar(tarea.mensaje, consultar)
         return {"ok": True}
 
     return router
@@ -391,7 +419,8 @@ async def procesar(m: dict[str, Any], consultar: Consultar) -> None:
 
         catalogo, fiados = negocio.contexto_para_ia(est)
         perfil = {**est["perfil"], "rubro_nombre": negocio.NOMBRE_RUBRO.get(est["perfil"].get("rubro") or "")}
-        seguimiento = Seguimiento(acceso.id_publico(numero) if acceso.disponible() else None)
+        seguimiento = Seguimiento(acceso.id_publico(numero) if acceso.disponible() else None,
+                                  acceso.id_ejecucion(numero, mid) if acceso.disponible() and mid else None)
         await seguimiento.iniciar()
         try:
             r = await consultar(texto=texto, catalogo=catalogo, fiados=fiados, media=media, perfil=perfil, seguimiento=seguimiento)

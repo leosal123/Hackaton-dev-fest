@@ -48,11 +48,21 @@ def test_panel_discrimina_la_respuesta_por_vacio():
     assert esquema["discriminator"]["propertyName"] == "vacio" and set(esquema["discriminator"]["mapping"]) == {"true", "false"}
 
 
-def test_eventos_sse_son_componentes_aunque_no_haya_endpoint():
+def test_eventos_sse_publican_componentes_y_endpoint():
     esquema = main.app.openapi()
     for nombre in ("PayloadInicio", "PayloadPaso", "PayloadFin", "Herramienta", "EjecucionInicio", "EjecucionPaso", "EjecucionFin", "TokensEjecucion"):
         assert nombre in esquema["components"]["schemas"], nombre
-    assert "/api/panel/eventos" not in esquema["paths"]
+    endpoint = esquema["paths"]["/api/panel/eventos"]["get"]
+    contenido = endpoint["responses"]["200"]["content"]
+    assert "text/event-stream" in contenido
+    assert contenido["text/event-stream"]["schema"]["type"] == "string"
+    assert {"401", "404", "429"} <= set(endpoint["responses"])
+    cabeceras = {
+        p["name"].lower()
+        for p in endpoint["parameters"]
+        if p["in"] == "header"
+    }
+    assert {"x-panel-token", "x-panel-clave", "last-event-id"} <= cabeceras
 
 
 def test_el_esquema_no_contiene_referencias_rotas():

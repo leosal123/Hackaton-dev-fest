@@ -24,6 +24,12 @@ class Ajustes(BaseSettings):
     google_genai_use_vertexai: bool = False
     google_cloud_project: str = ""
     google_cloud_location: str = ""
+    gemmype_cola: str = "inline"
+    cloud_tasks_location: str = "southamerica-east1"
+    cloud_tasks_queue: str = "gemmype-webhooks"
+    cloud_tasks_service_url: str = ""
+    cloud_tasks_service_account: str = ""
+    k_service: str = ""
     whatsapp_api_version: str = "v22.0"
     whatsapp_verify_token: SecretStr = SecretStr("")
     whatsapp_access_token: SecretStr = SecretStr("")

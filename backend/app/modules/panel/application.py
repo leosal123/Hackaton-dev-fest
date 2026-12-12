@@ -10,7 +10,9 @@ En producción esto lo cubriría Firebase Auth; para la demo basta y no exige cr
 
 from __future__ import annotations
 
+import asyncio
 import hmac
+import re
 import threading
 import time
 from collections import deque
@@ -18,11 +20,13 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import StreamingResponse
 
 from app import config
 from app.modules.acceso import application as acceso
 from app.modules.negocio import application as negocio
 from app.modules.panel.domain import contratos
+from app.modules.trazas import application as trazas
 
 router = APIRouter()
 
@@ -216,3 +220,46 @@ def comandos(comando: contratos.Comando, tienda: str | None = None,
     est = negocio.transaccion(numero, aplicar)
     _invalidar(numero)
     return _sin_cache(_vista_tienda(numero, est, modo))
+
+
+@router.get("/api/panel/eventos", response_class=StreamingResponse,
+            responses={200: {"content": {"text/event-stream": {"schema": {"type": "string"}}}}, 400: {}, 401: {}, 404: {}, 429: {}})
+async def eventos(request: Request, tienda: str | None = None, x_panel_clave: str | None = Header(None),
+                  x_panel_token: str | None = Header(None), last_event_id: str | None = Header(None)) -> StreamingResponse:
+    modo, tok = _autenticar(request, x_panel_clave, x_panel_token)
+    _exigir_secreto()
+    if modo == "dueno" and tok:
+        numero = tok["n"]
+        est = await asyncio.to_thread(negocio.leer, numero)
+        if est is None or est.get("panel_gen", 0) != tok["g"]:
+            raise HTTPException(401, "Enlace vencido o revocado")
+        if tienda is not None and tienda != acceso.id_publico(numero):
+            raise HTTPException(404, "Tienda no encontrada")
+    else:
+        if not tienda:
+            raise HTTPException(400, "Selecciona una tienda")
+        numero = await asyncio.to_thread(_numero_admin, tienda)
+        if not numero or await asyncio.to_thread(negocio.leer, numero) is None:
+            raise HTTPException(404, "Tienda no encontrada")
+    publica = acceso.id_publico(numero)
+    if last_event_id is not None:
+        if not re.fullmatch(r"[0-9]{1,18}", last_event_id):
+            raise HTTPException(400, "Last-Event-ID invalido")
+        cursor = int(last_event_id)
+    else:
+        cursor = await asyncio.to_thread(trazas.desde_ultimas, publica, 20)
+
+    async def vigente() -> bool:
+        if await request.is_disconnected() or not acceso.disponible() or acceso.id_publico(numero) != publica:
+            return False
+        if modo == "dueno":
+            actual = acceso.leer_token(x_panel_token or "")
+            if actual is None or actual != tok:
+                return False
+            est = await asyncio.to_thread(negocio.leer, numero)
+            return est is not None and est.get("panel_gen", 0) == actual["g"]
+        clave = config.ajustes().panel_clave.get_secret_value().strip()
+        return bool(clave and hmac.compare_digest((x_panel_clave or "").encode(), clave.encode()))
+
+    return StreamingResponse(trazas.transmitir(publica, cursor, vigente), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"})
