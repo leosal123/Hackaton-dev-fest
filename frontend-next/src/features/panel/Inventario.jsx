@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useComando } from '../../shared/api/consultas.js'
+import { useRef, useState } from 'react'
+import { nuevaClaveIdempotencia, useComando } from '../../shared/api/consultas.js'
 import { formatearImporte } from '../../shared/format/moneda.js'
 import { stockBajo } from '../../shared/negocio/kpis.js'
 import { Aviso } from '../../shared/ui/Aviso.jsx'
@@ -13,6 +13,7 @@ import propios from './Panel.module.css'
 
 export function Inventario({ panel, tienda, soloLectura = false }) {
   const [editando, setEditando] = useState(null)
+  const enviado = useRef(false)
   const comando = useComando(tienda)
   const productos = Object.entries(panel.inventario).sort(([, a], [, b]) => Number(stockBajo(b)) - Number(stockBajo(a)) || a.nombre.localeCompare(b.nombre))
   const tope = Math.max(1, ...productos.map(([, p]) => Math.max(p.stock, (p.minimo || 0) * 2)))
@@ -72,7 +73,12 @@ export function Inventario({ panel, tienda, soloLectura = false }) {
             producto={editando}
             onCancelar={() => setEditando(null)}
             onGuardar={(stock) => {
-              comando.mutate({ tipo: 'ajustar_stock', datos: { producto: editando.clave, stock }, idempotency_key: crypto.randomUUID() })
+              if (enviado.current) return
+              enviado.current = true
+              comando.mutate(
+                { tipo: 'ajustar_stock', datos: { producto: editando.clave, stock }, idempotency_key: nuevaClaveIdempotencia() },
+                { onSettled: () => { enviado.current = false } },
+              )
               setEditando(null)
             }}
           />

@@ -24,6 +24,8 @@ export function descargarCsv(movimientos, hoy = new Date()) {
   const enlace = document.createElement('a')
   enlace.href = url
   enlace.download = `gemmype-movimientos-${hoy.toISOString().slice(0, 10)}.csv`
+  document.body.append(enlace)
   enlace.click()
+  enlace.remove()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

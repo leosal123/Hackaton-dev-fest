@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { useComando } from '../../shared/api/consultas.js'
+import { useRef, useState } from 'react'
+import { nuevaClaveIdempotencia, useComando } from '../../shared/api/consultas.js'
 import { formatearImporte } from '../../shared/format/moneda.js'
 import { Aviso } from '../../shared/ui/Aviso.jsx'
 import { Button } from '../../shared/ui/Button.jsx'
@@ -9,6 +9,7 @@ import estilos from '../../shared/ui/Pagina.module.css'
 
 export function Fiados({ panel, tienda, soloLectura = false }) {
   const [cliente, setCliente] = useState(null)
+  const enviado = useRef(false)
   const comando = useComando(tienda)
   const deudas = Object.entries(panel.fiados).sort(([, a], [, b]) => b - a)
 
@@ -56,7 +57,12 @@ export function Fiados({ panel, tienda, soloLectura = false }) {
             cliente={cliente}
             onCancelar={() => setCliente(null)}
             onGuardar={(monto) => {
-              comando.mutate({ tipo: 'registrar_abono', datos: { cliente: cliente.nombre, monto }, idempotency_key: crypto.randomUUID() })
+              if (enviado.current) return
+              enviado.current = true
+              comando.mutate(
+                { tipo: 'registrar_abono', datos: { cliente: cliente.nombre, monto }, idempotency_key: nuevaClaveIdempotencia() },
+                { onSettled: () => { enviado.current = false } },
+              )
               setCliente(null)
             }}
           />
