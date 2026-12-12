@@ -148,9 +148,10 @@ def ejecutar_comando(est: dict[str, Any], clave: str, op: dict[str, Any], origen
         raise RecursoInexistente("Producto no encontrado")
     if op["tipo"] == "abono" and op["cliente"] not in est["fiados"]:
         raise RecursoInexistente("Cliente no encontrado")
-    lineas, _ = aplicar_ops(est, [op], origen)
+    rechazadas: list[str] = []
+    lineas, _ = aplicar_ops(est, [op], origen, rechazadas=rechazadas)
     if not lineas:
-        raise ComandoSinEfecto(clave)
+        raise ComandoSinEfecto(rechazadas[0] if rechazadas else "El comando no tuvo efecto")
     claves.append({"clave": clave, "huella": huella})
     del claves[:-CLAVES_IDEMPOTENCIA_MAX]
 

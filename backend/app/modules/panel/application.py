@@ -218,8 +218,8 @@ def comandos(comando: contratos.Comando, tienda: str | None = None,
                                            "msg": "La idempotency_key ya se usó con otro cuerpo", "input": comando.idempotency_key}]) from None
         except negocio.RecursoInexistente as e:
             raise HTTPException(404, str(e)) from None
-        except negocio.ComandoSinEfecto:
-            raise HTTPException(422, "El comando no tuvo efecto") from None
+        except negocio.ComandoSinEfecto as e:
+            raise HTTPException(422, str(e)) from None
         return est
 
     est = negocio.transaccion(numero, aplicar)

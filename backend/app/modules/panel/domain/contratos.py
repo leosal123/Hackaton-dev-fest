@@ -66,6 +66,7 @@ class Traza(BaseModel):
     transcripcion: str
     llamadas: list[LlamadaTraza]
     descartadas: list[str]
+    operaciones_guardadas: int | None = None
 
 
 class PanelVacio(BaseModel):

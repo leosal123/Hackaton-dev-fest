@@ -68,6 +68,28 @@ def test_venta_con_rubro_en_el_contexto_de_la_ia(tienda_cafe, chat, enviados, ge
     chat.texto("vendí 4 capuchinos")
     assert gemini.perfil["rubro_nombre"] == "Cafetería / restaurante" and gemini.perfil["nombre"] == "Café Don Pepe"
     assert "4 × Capuchino = S/ 36.00" in enviados[-1][1], enviados[-1]
+    assert negocio.leer(N)["traza"][0]["operaciones_guardadas"] == 1
+
+
+@pytest.mark.parametrize(("cliente", "monto", "saldo", "guardadas", "aviso"), [
+    ("Rosa", 4, 6, 1, "saldo pendiente"),
+    ("Rosa", 10, 0, 1, "saldo pendiente"),
+    ("Rosa", 25, 10, 0, "saldo vigente"),
+    ("Nadie", 4, 10, 0, "no tiene una deuda"),
+])
+def test_abono_evalua_el_saldo_actual_y_registra_solo_el_exito(tienda_cafe, chat, gemini, enviados, cliente, monto, saldo, guardadas, aviso):
+    negocio.transaccion(N, lambda e: e["fiados"].update(Rosa=10))
+    gemini.respuestas.append({
+        "intencion": "abono",
+        "operaciones": [{"tipo": "abono", "cliente": cliente, "monto": monto}],
+        "llamadas": [{"nombre": "registrar_abono", "args": {"cliente": cliente, "monto": monto}}],
+    })
+    chat.texto(f"{cliente} pagó {monto}")
+    est = negocio.leer(N)
+    assert est["fiados"].get("Rosa", 0) == saldo
+    assert len(est["movimientos"]) == guardadas
+    assert est["traza"][0]["operaciones_guardadas"] == guardadas
+    assert aviso in enviados[-1][1]
 
 
 @pytest.fixture

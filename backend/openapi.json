@@ -1454,6 +1454,17 @@
             "title": "Ms",
             "type": "integer"
           },
+          "operaciones_guardadas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operaciones Guardadas"
+          },
           "origen": {
             "title": "Origen",
             "type": "string"
