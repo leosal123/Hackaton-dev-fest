@@ -134,3 +134,24 @@ def cliente_app(enviados):
 @pytest.fixture
 def chat_app(cliente_app):
     return Conversacion(cliente_app)
+
+
+@pytest.fixture
+def tienda_lista():
+    def preparar(est):
+        negocio.aplicar_rubro(est, "cafeteria")
+        est["perfil"].update(nombre="Café Don Pepe", etapa="listo")
+        negocio.aplicar_ops(est, [{"tipo": "fiado", "producto": "cafe", "cantidad": 5, "cliente": "Carlos"}], "texto")
+        negocio.log_chat(est, "dueno", "Le fié 5 cafés a Carlos")
+        negocio.log_traza(est, {"modelo": "m", "ms": 10, "intencion": "fiado", "llamadas": [{"nombre": "registrar_fiado", "args": {"producto": "cafe"}}]}, "texto")
+
+    negocio.transaccion(NUMERO, preparar)
+    panel_api._cache.clear()
+    return NUMERO
+
+
+@pytest.fixture
+def cabecera_dueno(tienda_lista):
+    import acceso
+
+    return {"x-panel-token": acceso.crear_token(tienda_lista, 0)}

@@ -36,6 +36,8 @@ except ImportError:
 
 logging.basicConfig(level=logging.INFO)
 
+import contratos  # noqa: E402
+import eventos  # noqa: E402
 import panel_api  # noqa: E402
 import whatsapp  # noqa: E402
 from agente import MODELO, consultar_gemini  # noqa: E402
@@ -73,12 +75,12 @@ async def cabeceras_seguridad(request: Request, call_next: Any) -> Any:
     return respuesta
 
 
-@app.get("/api/salud")
+@app.get("/api/salud", response_model=contratos.SaludRespuesta)
 def salud() -> dict[str, Any]:
     return {"ok": True, "gemini": bool(os.getenv("GEMINI_API_KEY")), "modelo": MODELO}
 
 
-@app.post("/api/mensaje")
+@app.post("/api/mensaje", response_model=contratos.MensajeRespuesta, response_model_exclude_unset=True)
 async def mensaje(
     texto: str = Form(""),
     contexto: str = Form("{}"),
@@ -111,6 +113,17 @@ async def mensaje(
 
 app.include_router(whatsapp.crear_router(consultar_gemini))
 app.include_router(panel_api.router)
+
+_openapi_base = app.openapi
+
+
+def _openapi_con_eventos() -> dict[str, Any]:
+    esquema = _openapi_base()
+    eventos.agregar_componentes(esquema)
+    return esquema
+
+
+app.openapi = _openapi_con_eventos  # type: ignore[method-assign]
 
 # El backend también sirve el frontend: una sola URL para la demo
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend"

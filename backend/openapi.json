@@ -1,0 +1,1687 @@
+{
+  "components": {
+    "schemas": {
+      "AccionConfirmacion": {
+        "properties": {
+          "cantidad": {
+            "title": "Cantidad",
+            "type": "integer"
+          },
+          "cliente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente"
+          },
+          "tipo": {
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tipo",
+          "cantidad",
+          "cliente"
+        ],
+        "title": "AccionConfirmacion",
+        "type": "object"
+      },
+      "Alerta": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "texto": {
+            "title": "Texto",
+            "type": "string"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "texto"
+        ],
+        "title": "Alerta",
+        "type": "object"
+      },
+      "Body_mensaje_api_mensaje_post": {
+        "properties": {
+          "archivo": {
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "format": "binary",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archivo"
+          },
+          "contexto": {
+            "default": "{}",
+            "title": "Contexto",
+            "type": "string"
+          },
+          "texto": {
+            "default": "",
+            "title": "Texto",
+            "type": "string"
+          }
+        },
+        "title": "Body_mensaje_api_mensaje_post",
+        "type": "object"
+      },
+      "Boleta": {
+        "properties": {
+          "comercio": {
+            "title": "Comercio",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemBoleta"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "resumen": {
+            "title": "Resumen",
+            "type": "string"
+          },
+          "sugerencia": {
+            "title": "Sugerencia",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "number"
+          }
+        },
+        "required": [
+          "comercio",
+          "total",
+          "resumen",
+          "sugerencia",
+          "items"
+        ],
+        "title": "Boleta",
+        "type": "object"
+      },
+      "ComandoAjustarStock": {
+        "additionalProperties": false,
+        "properties": {
+          "datos": {
+            "$ref": "#/components/schemas/DatosAjustarStock"
+          },
+          "idempotency_key": {
+            "maxLength": 64,
+            "minLength": 8,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "tipo": {
+            "const": "ajustar_stock",
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tipo",
+          "datos",
+          "idempotency_key"
+        ],
+        "title": "ComandoAjustarStock",
+        "type": "object"
+      },
+      "ComandoRegistrarAbono": {
+        "additionalProperties": false,
+        "properties": {
+          "datos": {
+            "$ref": "#/components/schemas/DatosRegistrarAbono"
+          },
+          "idempotency_key": {
+            "maxLength": 64,
+            "minLength": 8,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "tipo": {
+            "const": "registrar_abono",
+            "title": "Tipo",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tipo",
+          "datos",
+          "idempotency_key"
+        ],
+        "title": "ComandoRegistrarAbono",
+        "type": "object"
+      },
+      "ConfigTiendas": {
+        "properties": {
+          "cuota_dia": {
+            "title": "Cuota Dia",
+            "type": "integer"
+          },
+          "max_tiendas": {
+            "title": "Max Tiendas",
+            "type": "integer"
+          },
+          "registro_abierto": {
+            "title": "Registro Abierto",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "registro_abierto",
+          "cuota_dia",
+          "max_tiendas"
+        ],
+        "title": "ConfigTiendas",
+        "type": "object"
+      },
+      "Confirmacion": {
+        "properties": {
+          "accion": {
+            "$ref": "#/components/schemas/AccionConfirmacion"
+          },
+          "opciones": {
+            "items": {
+              "$ref": "#/components/schemas/OpcionConfirmacion"
+            },
+            "title": "Opciones",
+            "type": "array"
+          },
+          "pregunta": {
+            "title": "Pregunta",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pregunta",
+          "accion",
+          "opciones"
+        ],
+        "title": "Confirmacion",
+        "type": "object"
+      },
+      "DatosAjustarStock": {
+        "additionalProperties": false,
+        "properties": {
+          "producto": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Producto",
+            "type": "string"
+          },
+          "stock": {
+            "maximum": 10000.0,
+            "minimum": 0.0,
+            "title": "Stock",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "producto",
+          "stock"
+        ],
+        "title": "DatosAjustarStock",
+        "type": "object"
+      },
+      "DatosRegistrarAbono": {
+        "additionalProperties": false,
+        "properties": {
+          "cliente": {
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Cliente",
+            "type": "string"
+          },
+          "monto": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1000000.0,
+            "title": "Monto",
+            "type": "number"
+          }
+        },
+        "required": [
+          "cliente",
+          "monto"
+        ],
+        "title": "DatosRegistrarAbono",
+        "type": "object"
+      },
+      "EjecucionFin": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PayloadEjecucion"
+          },
+          "event": {
+            "const": "ejecucion.fin",
+            "title": "Event",
+            "type": "string"
+          },
+          "id": {
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "data"
+        ],
+        "title": "EjecucionFin",
+        "type": "object"
+      },
+      "EjecucionInicio": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PayloadEjecucion"
+          },
+          "event": {
+            "const": "ejecucion.inicio",
+            "title": "Event",
+            "type": "string"
+          },
+          "id": {
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "data"
+        ],
+        "title": "EjecucionInicio",
+        "type": "object"
+      },
+      "EjecucionPaso": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PayloadEjecucion"
+          },
+          "event": {
+            "const": "ejecucion.paso",
+            "title": "Event",
+            "type": "string"
+          },
+          "id": {
+            "minimum": 0,
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "event",
+          "data"
+        ],
+        "title": "EjecucionPaso",
+        "type": "object"
+      },
+      "ErrorRespuesta": {
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorRespuesta",
+        "type": "object"
+      },
+      "FichaTienda": {
+        "properties": {
+          "creado": {
+            "title": "Creado",
+            "type": "integer"
+          },
+          "etapa": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kpis": {
+            "$ref": "#/components/schemas/Kpis"
+          },
+          "movimientos": {
+            "title": "Movimientos",
+            "type": "integer"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "productos": {
+            "title": "Productos",
+            "type": "integer"
+          },
+          "rubro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubro"
+          },
+          "rubro_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubro Nombre"
+          },
+          "simulada": {
+            "title": "Simulada",
+            "type": "boolean"
+          },
+          "stock_bajo": {
+            "title": "Stock Bajo",
+            "type": "integer"
+          },
+          "telefono": {
+            "title": "Telefono",
+            "type": "string"
+          },
+          "ultima": {
+            "title": "Ultima",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "nombre",
+          "rubro",
+          "rubro_nombre",
+          "etapa",
+          "telefono",
+          "simulada",
+          "kpis",
+          "movimientos",
+          "productos",
+          "stock_bajo",
+          "ultima",
+          "creado"
+        ],
+        "title": "FichaTienda",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "ItemBoleta": {
+        "properties": {
+          "cantidad": {
+            "title": "Cantidad",
+            "type": "integer"
+          },
+          "costo_unit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Costo Unit"
+          },
+          "producto": {
+            "title": "Producto",
+            "type": "string"
+          }
+        },
+        "required": [
+          "producto",
+          "cantidad"
+        ],
+        "title": "ItemBoleta",
+        "type": "object"
+      },
+      "Kpis": {
+        "properties": {
+          "gastos": {
+            "title": "Gastos",
+            "type": "number"
+          },
+          "margen": {
+            "title": "Margen",
+            "type": "number"
+          },
+          "por_cobrar": {
+            "title": "Por Cobrar",
+            "type": "number"
+          },
+          "ventas": {
+            "title": "Ventas",
+            "type": "number"
+          }
+        },
+        "required": [
+          "ventas",
+          "gastos",
+          "margen",
+          "por_cobrar"
+        ],
+        "title": "Kpis",
+        "type": "object"
+      },
+      "LlamadaModelo": {
+        "properties": {
+          "args": {
+            "additionalProperties": true,
+            "title": "Args",
+            "type": "object"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre",
+          "args"
+        ],
+        "title": "LlamadaModelo",
+        "type": "object"
+      },
+      "LlamadaTraza": {
+        "properties": {
+          "args": {
+            "title": "Args",
+            "type": "string"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre",
+          "args"
+        ],
+        "title": "LlamadaTraza",
+        "type": "object"
+      },
+      "MensajeChat": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "rol": {
+            "title": "Rol",
+            "type": "string"
+          },
+          "texto": {
+            "title": "Texto",
+            "type": "string"
+          },
+          "tipo": {
+            "title": "Tipo",
+            "type": "string"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "rol",
+          "tipo",
+          "texto"
+        ],
+        "title": "MensajeChat",
+        "type": "object"
+      },
+      "MensajeRespuesta": {
+        "properties": {
+          "boleta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Boleta"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confirmacion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Confirmacion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "descartadas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Descartadas",
+            "type": "array"
+          },
+          "intencion": {
+            "title": "Intencion",
+            "type": "string"
+          },
+          "llamadas": {
+            "items": {
+              "$ref": "#/components/schemas/LlamadaModelo"
+            },
+            "title": "Llamadas",
+            "type": "array"
+          },
+          "modelo": {
+            "title": "Modelo",
+            "type": "string"
+          },
+          "ms": {
+            "title": "Ms",
+            "type": "integer"
+          },
+          "operaciones": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Operaciones",
+            "type": "array"
+          },
+          "respuesta": {
+            "title": "Respuesta",
+            "type": "string"
+          },
+          "transcripcion": {
+            "title": "Transcripcion",
+            "type": "string"
+          }
+        },
+        "required": [
+          "respuesta",
+          "intencion",
+          "transcripcion",
+          "confirmacion",
+          "boleta",
+          "operaciones",
+          "descartadas",
+          "llamadas",
+          "modelo",
+          "ms"
+        ],
+        "title": "MensajeRespuesta",
+        "type": "object"
+      },
+      "Movimiento": {
+        "properties": {
+          "cantidad": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cantidad"
+          },
+          "cliente": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cliente"
+          },
+          "descripcion": {
+            "title": "Descripcion",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "margen": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Margen"
+          },
+          "monto": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monto"
+          },
+          "origen": {
+            "title": "Origen",
+            "type": "string"
+          },
+          "producto": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Producto"
+          },
+          "tipo": {
+            "title": "Tipo",
+            "type": "string"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "origen",
+          "tipo",
+          "descripcion"
+        ],
+        "title": "Movimiento",
+        "type": "object"
+      },
+      "OpcionConfirmacion": {
+        "properties": {
+          "etiqueta": {
+            "title": "Etiqueta",
+            "type": "string"
+          },
+          "producto": {
+            "title": "Producto",
+            "type": "string"
+          }
+        },
+        "required": [
+          "etiqueta",
+          "producto"
+        ],
+        "title": "OpcionConfirmacion",
+        "type": "object"
+      },
+      "PanelTienda": {
+        "properties": {
+          "ahora": {
+            "title": "Ahora",
+            "type": "integer"
+          },
+          "alertas": {
+            "items": {
+              "$ref": "#/components/schemas/Alerta"
+            },
+            "title": "Alertas",
+            "type": "array"
+          },
+          "chat": {
+            "items": {
+              "$ref": "#/components/schemas/MensajeChat"
+            },
+            "title": "Chat",
+            "type": "array"
+          },
+          "fiados": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Fiados",
+            "type": "object"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "inventario": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Producto"
+            },
+            "title": "Inventario",
+            "type": "object"
+          },
+          "modo": {
+            "enum": [
+              "dueno",
+              "admin"
+            ],
+            "title": "Modo",
+            "type": "string"
+          },
+          "movimientos": {
+            "items": {
+              "$ref": "#/components/schemas/Movimiento"
+            },
+            "title": "Movimientos",
+            "type": "array"
+          },
+          "perfil": {
+            "$ref": "#/components/schemas/PerfilVista"
+          },
+          "simulada": {
+            "title": "Simulada",
+            "type": "boolean"
+          },
+          "telefono": {
+            "title": "Telefono",
+            "type": "string"
+          },
+          "traza": {
+            "items": {
+              "$ref": "#/components/schemas/Traza"
+            },
+            "title": "Traza",
+            "type": "array"
+          },
+          "vacio": {
+            "const": false,
+            "title": "Vacio",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "vacio",
+          "modo",
+          "id",
+          "simulada",
+          "perfil",
+          "telefono",
+          "inventario",
+          "fiados",
+          "movimientos",
+          "alertas",
+          "chat",
+          "traza",
+          "ahora"
+        ],
+        "title": "PanelTienda",
+        "type": "object"
+      },
+      "PanelVacio": {
+        "properties": {
+          "vacio": {
+            "const": true,
+            "title": "Vacio",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "vacio"
+        ],
+        "title": "PanelVacio",
+        "type": "object"
+      },
+      "PayloadEjecucion": {
+        "additionalProperties": false,
+        "properties": {
+          "agente": {
+            "enum": [
+              "percepcion",
+              "orquestador",
+              "validador",
+              "persistencia"
+            ],
+            "title": "Agente",
+            "type": "string"
+          },
+          "estado": {
+            "enum": [
+              "en_curso",
+              "ok",
+              "omitido",
+              "error"
+            ],
+            "title": "Estado",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "modelo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modelo"
+          },
+          "ms": {
+            "minimum": 0,
+            "title": "Ms",
+            "type": "integer"
+          },
+          "paso": {
+            "minimum": 0,
+            "title": "Paso",
+            "type": "integer"
+          },
+          "resumen": {
+            "maxLength": 300,
+            "title": "Resumen",
+            "type": "string"
+          },
+          "tienda": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Tienda",
+            "type": "string"
+          },
+          "tokens": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TokensEjecucion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ts": {
+            "minimum": 0,
+            "title": "Ts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "tienda",
+          "agente",
+          "modelo",
+          "ms",
+          "tokens",
+          "estado",
+          "resumen",
+          "paso",
+          "ts"
+        ],
+        "title": "PayloadEjecucion",
+        "type": "object"
+      },
+      "PerfilVista": {
+        "properties": {
+          "etapa": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etapa"
+          },
+          "nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nombre"
+          },
+          "rubro": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubro"
+          },
+          "rubro_nombre": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rubro Nombre"
+          }
+        },
+        "required": [
+          "etapa",
+          "rubro",
+          "rubro_nombre",
+          "nombre"
+        ],
+        "title": "PerfilVista",
+        "type": "object"
+      },
+      "Producto": {
+        "properties": {
+          "costo": {
+            "title": "Costo",
+            "type": "number"
+          },
+          "minimo": {
+            "title": "Minimo",
+            "type": "integer"
+          },
+          "nombre": {
+            "title": "Nombre",
+            "type": "string"
+          },
+          "precio": {
+            "title": "Precio",
+            "type": "number"
+          },
+          "stock": {
+            "title": "Stock",
+            "type": "integer"
+          },
+          "unidad": {
+            "title": "Unidad",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nombre",
+          "unidad",
+          "precio",
+          "costo",
+          "stock",
+          "minimo"
+        ],
+        "title": "Producto",
+        "type": "object"
+      },
+      "SaludRespuesta": {
+        "properties": {
+          "gemini": {
+            "title": "Gemini",
+            "type": "boolean"
+          },
+          "modelo": {
+            "title": "Modelo",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "gemini",
+          "modelo"
+        ],
+        "title": "SaludRespuesta",
+        "type": "object"
+      },
+      "TiendasRespuesta": {
+        "properties": {
+          "ahora": {
+            "title": "Ahora",
+            "type": "integer"
+          },
+          "config": {
+            "$ref": "#/components/schemas/ConfigTiendas"
+          },
+          "tiendas": {
+            "items": {
+              "$ref": "#/components/schemas/FichaTienda"
+            },
+            "title": "Tiendas",
+            "type": "array"
+          },
+          "totales": {
+            "$ref": "#/components/schemas/TotalesTiendas"
+          }
+        },
+        "required": [
+          "tiendas",
+          "totales",
+          "config",
+          "ahora"
+        ],
+        "title": "TiendasRespuesta",
+        "type": "object"
+      },
+      "TokensEjecucion": {
+        "additionalProperties": false,
+        "properties": {
+          "entrada": {
+            "minimum": 0,
+            "title": "Entrada",
+            "type": "integer"
+          },
+          "salida": {
+            "minimum": 0,
+            "title": "Salida",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entrada",
+          "salida"
+        ],
+        "title": "TokensEjecucion",
+        "type": "object"
+      },
+      "TotalesTiendas": {
+        "properties": {
+          "movimientos": {
+            "title": "Movimientos",
+            "type": "integer"
+          },
+          "simuladas": {
+            "title": "Simuladas",
+            "type": "integer"
+          },
+          "tiendas": {
+            "title": "Tiendas",
+            "type": "integer"
+          },
+          "ventas_hoy": {
+            "title": "Ventas Hoy",
+            "type": "number"
+          }
+        },
+        "required": [
+          "tiendas",
+          "simuladas",
+          "ventas_hoy",
+          "movimientos"
+        ],
+        "title": "TotalesTiendas",
+        "type": "object"
+      },
+      "Traza": {
+        "properties": {
+          "descartadas": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Descartadas",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "intencion": {
+            "title": "Intencion",
+            "type": "string"
+          },
+          "llamadas": {
+            "items": {
+              "$ref": "#/components/schemas/LlamadaTraza"
+            },
+            "title": "Llamadas",
+            "type": "array"
+          },
+          "modelo": {
+            "title": "Modelo",
+            "type": "string"
+          },
+          "ms": {
+            "title": "Ms",
+            "type": "integer"
+          },
+          "origen": {
+            "title": "Origen",
+            "type": "string"
+          },
+          "transcripcion": {
+            "title": "Transcripcion",
+            "type": "string"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "ts",
+          "origen",
+          "modelo",
+          "ms",
+          "intencion",
+          "transcripcion",
+          "llamadas",
+          "descartadas"
+        ],
+        "title": "Traza",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "GemMype API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/mensaje": {
+      "post": {
+        "operationId": "mensaje_api_mensaje_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_mensaje_api_mensaje_post"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MensajeRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mensaje"
+      }
+    },
+    "/api/panel": {
+      "get": {
+        "operationId": "panel_api_panel_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tienda",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tienda"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-panel-clave",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Panel-Clave"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-panel-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Panel-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PanelVacio"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PanelTienda"
+                    }
+                  ],
+                  "title": "Response Panel Api Panel Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Panel"
+      }
+    },
+    "/api/panel/comandos": {
+      "post": {
+        "operationId": "comandos_api_panel_comandos_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tienda",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tienda"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-panel-clave",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Panel-Clave"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-panel-token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Panel-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "ajustar_stock": "#/components/schemas/ComandoAjustarStock",
+                    "registrar_abono": "#/components/schemas/ComandoRegistrarAbono"
+                  },
+                  "propertyName": "tipo"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/ComandoAjustarStock"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ComandoRegistrarAbono"
+                  }
+                ],
+                "title": "Comando"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PanelTienda"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            },
+            "description": "Credenciales ausentes, inválidas o enlace revocado"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            },
+            "description": "Tienda, producto o cliente inexistente"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            },
+            "description": "La idempotency_key ya se aplicó"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorRespuesta"
+                }
+              }
+            },
+            "description": "Demasiados intentos fallidos"
+          }
+        },
+        "summary": "Comandos"
+      }
+    },
+    "/api/salud": {
+      "get": {
+        "operationId": "salud_api_salud_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaludRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Salud"
+      }
+    },
+    "/api/tiendas": {
+      "get": {
+        "description": "Vista de todas las tiendas para el equipo o el jurado (solo con la clave del equipo).",
+        "operationId": "tiendas_api_tiendas_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-panel-clave",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Panel-Clave"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TiendasRespuesta"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tiendas"
+      }
+    },
+    "/webhook/whatsapp": {
+      "get": {
+        "operationId": "verificar_webhook_whatsapp_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "hub.mode",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Hub.Mode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hub.verify_token",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Hub.Verify Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "hub.challenge",
+            "required": false,
+            "schema": {
+              "default": "",
+              "title": "Hub.Challenge",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Verificar"
+      },
+      "post": {
+        "operationId": "recibir_webhook_whatsapp_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "title": "Response Recibir Webhook Whatsapp Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Recibir"
+      }
+    }
+  }
+}

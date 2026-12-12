@@ -17,7 +17,9 @@ import time
 from collections import deque
 from typing import Any
 
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+
+import contratos
 
 router = APIRouter()
 
@@ -115,16 +117,33 @@ def _vista_tienda(numero: str, est: dict[str, Any], modo: str) -> dict[str, Any]
     }
 
 
+def _numero_admin(tienda: str | None) -> str:
+    import acceso
+    import negocio
+
+    if not tienda:
+        return _numero_panel()
+    lista = _cacheado("lista", 4, negocio.listar)
+    numero = next((n for n, _ in lista if hmac.compare_digest(acceso.id_publico(n).encode(), tienda[:20].encode())), "")
+    if not numero:
+        raise HTTPException(404, "Tienda no encontrada")
+    return numero
+
+
+def _invalidar(numero: str) -> None:
+    _cache.pop(f"t:{numero}", None)
+    _cache.pop("lista", None)
+
+
 def _sin_cache(respuesta: Any) -> Any:
     from fastapi.responses import JSONResponse
 
     return JSONResponse(respuesta, headers={"Cache-Control": "no-store"})
 
 
-@router.get("/api/panel")
+@router.get("/api/panel", response_model=contratos.PanelRespuesta)
 def panel(request: Request, tienda: str | None = None, x_panel_clave: str | None = Header(None),
           x_panel_token: str | None = Header(None)) -> Any:
-    import acceso
     import negocio
 
     modo, tok = _autenticar(request, x_panel_clave, x_panel_token)
@@ -134,19 +153,12 @@ def panel(request: Request, tienda: str | None = None, x_panel_clave: str | None
         if est is None or est.get("panel_gen", 0) != tok["g"]:  # enlace revocado con «panel nuevo»
             raise HTTPException(401, "Enlace vencido o revocado")
         return _sin_cache(_vista_tienda(numero, est, "dueno"))
-    numero = ""
-    if tienda:
-        lista = _cacheado("lista", 4, negocio.listar)
-        numero = next((n for n, _ in lista if hmac.compare_digest(acceso.id_publico(n).encode(), tienda[:20].encode())), "")
-        if not numero:
-            raise HTTPException(404, "Tienda no encontrada")
-    else:
-        numero = _numero_panel()
+    numero = _numero_admin(tienda)
     est = _cacheado(f"t:{numero}", 1.5, lambda: negocio.leer(numero)) if numero else None
     return _sin_cache({"vacio": True} if est is None else _vista_tienda(numero, est, "admin"))
 
 
-@router.get("/api/tiendas")
+@router.get("/api/tiendas", response_model=contratos.TiendasRespuesta)
 def tiendas(request: Request, x_panel_clave: str | None = Header(None)) -> Any:
     """Vista de todas las tiendas para el equipo o el jurado (solo con la clave del equipo)."""
     import acceso
@@ -164,3 +176,41 @@ def tiendas(request: Request, x_panel_clave: str | None = Header(None)) -> Any:
                    "cuota_dia": int(os.getenv("CUOTA_DIA", "150") or 150),
                    "max_tiendas": int(os.getenv("MAX_TIENDAS", "50") or 50)},
         "ahora": int(time.time() * 1000)})
+
+
+def _sesion(request: Request, x_panel_clave: str | None = Header(None), x_panel_token: str | None = Header(None)) -> tuple[str, dict[str, Any] | None]:
+    return _autenticar(request, x_panel_clave, x_panel_token)
+
+
+RESPUESTAS_COMANDO = {
+    401: {"model": contratos.ErrorRespuesta, "description": "Credenciales ausentes, inválidas o enlace revocado"},
+    404: {"model": contratos.ErrorRespuesta, "description": "Tienda, producto o cliente inexistente"},
+    409: {"model": contratos.ErrorRespuesta, "description": "La idempotency_key ya se aplicó"},
+    429: {"model": contratos.ErrorRespuesta, "description": "Demasiados intentos fallidos"},
+}
+
+
+@router.post("/api/panel/comandos", response_model=contratos.PanelTienda, responses=RESPUESTAS_COMANDO)
+def comandos(comando: contratos.Comando, tienda: str | None = None,
+             sesion: tuple[str, dict[str, Any] | None] = Depends(_sesion)) -> Any:
+    import negocio
+
+    modo, tok = sesion
+    numero = tok["n"] if modo == "dueno" and tok else _numero_admin(tienda)
+    if not numero or negocio.leer(numero) is None:
+        raise HTTPException(401 if modo == "dueno" else 404, "Enlace vencido o revocado" if modo == "dueno" else "Tienda no encontrada")
+
+    def aplicar(est: dict[str, Any]) -> dict[str, Any]:
+        if modo == "dueno" and tok and est.get("panel_gen", 0) != tok["g"]:
+            raise HTTPException(401, "Enlace vencido o revocado")
+        try:
+            negocio.ejecutar_comando(est, comando.idempotency_key, comando.a_operacion())
+        except negocio.ComandoDuplicado:
+            raise HTTPException(409, "Comando ya aplicado") from None
+        except negocio.RecursoInexistente as e:
+            raise HTTPException(404, str(e)) from None
+        return est
+
+    est = negocio.transaccion(numero, aplicar)
+    _invalidar(numero)
+    return _sin_cache(_vista_tienda(numero, est, modo))

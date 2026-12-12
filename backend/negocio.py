@@ -110,7 +110,7 @@ def estado_inicial(rubro: str | None = None) -> dict[str, Any]:
     inv = json.loads(json.dumps(PLANTILLAS.get(rubro or "", {})))
     return {"inventario": inv, "fiados": {}, "movimientos": [], "alertas": [], "vistos": [], "pendiente": None,
             "perfil": _perfil_vacio(), "chat": [], "traza": [], "panel_gen": 0, "uso": {"dia": "", "n": 0},
-            "pendiente_reinicio": None, "creado": _ahora_ms()}
+            "pendiente_reinicio": None, "claves_idempotencia": [], "creado": _ahora_ms()}
 
 
 def normalizar(est: dict[str, Any]) -> dict[str, Any]:
@@ -127,6 +127,7 @@ def normalizar(est: dict[str, Any]) -> dict[str, Any]:
         est.setdefault(k, [])
     est.setdefault("pendiente", None)
     est.setdefault("pendiente_reinicio", None)  # ms del último /reiniciar a la espera de confirmación
+    est.setdefault("claves_idempotencia", [])
     return est
 
 
@@ -403,6 +404,30 @@ def aplicar_ops(est: dict[str, Any], ops: list[dict[str, Any]], origen: str) -> 
             alertas.append(f"Stock bajo: {p['nombre']} (quedan {p['stock']}, mínimo {p['minimo']}).")
     est["alertas"] = ([{"id": _uid(), "ts": _ahora_ms(), "texto": a} for a in alertas] + est["alertas"])[:15]
     return lineas, alertas
+
+
+CLAVES_IDEMPOTENCIA_MAX = 100
+
+
+class ComandoDuplicado(Exception):
+    pass
+
+
+class RecursoInexistente(Exception):
+    pass
+
+
+def ejecutar_comando(est: dict[str, Any], clave: str, op: dict[str, Any]) -> None:
+    claves = est["claves_idempotencia"]
+    if clave in claves:
+        raise ComandoDuplicado(clave)
+    if op["tipo"] == "ajuste" and op["producto"] not in est["inventario"]:
+        raise RecursoInexistente("Producto no encontrado")
+    if op["tipo"] == "abono" and op["cliente"] not in est["fiados"]:
+        raise RecursoInexistente("Cliente no encontrado")
+    aplicar_ops(est, [op], "panel")
+    claves.append(clave)
+    del claves[:-CLAVES_IDEMPOTENCIA_MAX]
 
 
 def resumen(est: dict[str, Any]) -> str:
