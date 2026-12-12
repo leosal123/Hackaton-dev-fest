@@ -90,11 +90,24 @@ Abre http://localhost:5173. La entrada del panel está en `/entrar` y el simulad
 
 Desde `backend/`, ejecuta `uv run --locked pytest`, `uv run --locked ruff check .` y `uv run --locked lint-imports`. Desde `frontend-next/`, ejecuta `npm run lint`, `npm test` y `npm run build`.
 
-## Desplegar en Cloud Run
+## Publicar el frontend en Firebase Hosting
 
-El backend y la SPA se publican por separado. Configura el origen de la API en `VITE_API_BASE_URL` para compilar React y el origen de la SPA en `CORS_ORIGINS` del backend. Apunta `PANEL_PUBLIC_URL` a la ruta HTTPS `/panel` de la SPA.
+El frontend se abre en [proyect-mype.web.app](https://proyect-mype.web.app/). Firebase Hosting sirve React y reenvía `/api/*` al servicio `gemmype` de Cloud Run en el mismo origen de la SPA. Para este sitio, deja `VITE_API_BASE_URL` sin configurar. Si usas otro hosting sin esa redirección interna, configura `VITE_API_BASE_URL` y agrega el origen de la SPA a `CORS_ORIGINS` del backend.
 
-[Guía de despliegue](.docs/backend/despliegue.md)
+Desde la raíz, con Node.js 24 y Firebase CLI autenticada en `proyect-mype`:
+
+```powershell
+npm --prefix frontend-next ci
+npm --prefix frontend-next run build
+npm --prefix presentacion ci
+npm --prefix presentacion run build
+Copy-Item -Recurse -LiteralPath presentacion/dist -Destination frontend-next/dist/presentacion
+firebase deploy --only hosting --project proyect-mype
+```
+
+La presentación se sirve en `/presentacion/`. Cloud Run tiene su propio despliegue de la API. Para que WhatsApp entregue enlaces de dueño de la SPA, la API debe usar su ruta HTTPS `/panel` como `PANEL_PUBLIC_URL`.
+
+[Guía de despliegue de la API](.docs/backend/despliegue.md)
 
 ## Comandos por WhatsApp
 

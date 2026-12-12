@@ -1,19 +1,47 @@
 # Arquitectura del backend
 
-GemMype organiza su backend como un monolito modular. FastAPI publica la API, el webhook de WhatsApp y el servidor MCP en el mismo proceso. React se sirve por separado y lee la API del panel. En local se usan un almacén JSON y una cola inline. La configuración de nube selecciona Firestore, Cloud Tasks y Vertex AI.
+API FastAPI en `backend/app`. El frontend no se sirve desde este proceso. `main.py` es la raíz de composición: cabeceras, CORS, salud, simulador local, routers y el ciclo de vida del transporte MCP. La configuración sale solo de `config.py` (entorno y Secret Manager en Cloud Run). `shared/` tiene el reloj con zona configurable y no importa módulos.
 
-| Módulo | Responsabilidad |
-|---|---|
-| `acceso` | Firma y valida credenciales HMAC con alcance de panel o MCP. |
-| `agentes` | Ejecuta ADK y valida las operaciones propuestas. |
-| `cola` | Adapta el procesamiento local y Cloud Tasks. |
-| `mcp` | Expone herramientas y recursos por tienda bajo `/mcp`. |
-| `negocio` | Aplica las reglas, guarda movimientos y mantiene el estado de cada tienda. |
-| `panel` | Autoriza lecturas, comandos y el stream de eventos del panel. |
-| `trazas` | Registra ejecuciones y entrega eventos SSE con cursor. |
-| `whatsapp` | Comprueba la firma de Meta, recibe mensajes, coordina el flujo y envía respuestas. |
+En local se usan un almacén JSON y una cola inline. La configuración de nube selecciona Firestore, Cloud Tasks y Vertex AI.
 
-`app/main.py` compone las rutas, CORS y el ciclo de vida del transporte MCP. Los módulos consumen las interfaces públicas de otros módulos desde sus archivos `application.py`. Import Linter comprueba las capas, la dirección de dependencias y el aislamiento de las funciones declarativas MCP.
+## Módulos
+
+| Módulo | Responsabilidad | No hace |
+|---|---|---|
+| `negocio` | Reglas comerciales, comandos e idempotencia. Puerto `Repositorio`: archivo local o Firestore. | Llamar a Gemini, Meta o Cloud Tasks. |
+| `acceso` | Tokens HMAC del panel y de MCP, id público de tienda e id de ejecución. | Elegir qué tienda puede ver una petición. |
+| `agentes` | Pipeline ADK. Las herramientas solo proponen. El validador es quien deja salir operaciones. | Persistir ventas ni hablar con WhatsApp. |
+| `trazas` | Eventos de ejecución y el generador SSE. | Autenticar al panel. |
+| `cola` | Puerto `Cola`: inline en local o Cloud Tasks. Verificación OIDC del trabajador. | Aplicar reglas de negocio. |
+| `whatsapp` | Webhook de Meta, onboarding, comandos y envío por Graph. | Confiar en un POST sin firma. |
+| `panel` | Lectura, comandos y SSE del tablero. | Fabricar tokens. |
+| `mcp` | Servidor MCP de la tienda, con herramientas de lectura y de escritura aprobadas. | Importar el almacén desde `mcp.funciones`. |
+
+El detalle del pipeline está en `agentes.md`. Los eventos, en `eventos.md`. La cola, en `cola.md`. Los comandos, en `comandos.md`. El despliegue, en `despliegue.md`.
+
+## Fronteras de importación
+
+`import-linter` las exige en `backend/pyproject.toml`.
+
+- Dentro de cada módulo el orden es `application`, luego `infrastructure`, luego `domain`. `domain` no importa `infrastructure`.
+- Un módulo solo usa la capa `application` de otro. No entra a su `domain` ni a su `infrastructure`.
+- No hay ciclos. El orden permitido es `main`, después `whatsapp` o `panel`, después `mcp`, `agentes`, `trazas`, `negocio` o `acceso`, y al final `cola`.
+- `config` y `shared` no dependen de los módulos ni de `main`. Los módulos no importan `main`.
+- `mcp.funciones` no importa negocio, agentes, WhatsApp, panel, acceso, trazas, cola ni `main`.
+
+## Fronteras de confianza
+
+Entran datos no confiables por el webhook de Meta, el panel, el simulador, el trabajador interno y las respuestas del modelo.
+
+- `POST /webhook/whatsapp` exige HMAC-SHA256 (`X-Hub-Signature-256`) sobre el cuerpo crudo, con `META_APP_SECRET`. Sin secreto o con firma inválida responde 403. El cuerpo tiene tope de tamaño.
+- El alta de tiendas es lista cerrada, o registro abierto con tope si `REGISTRO_ABIERTO=1`. Hay límite en memoria por número y cuota diaria por tienda.
+- La descarga de medios solo acepta HTTPS en hosts de Meta, con tipos y tamaño acotados, y sin seguir redirecciones.
+- El panel autentica con `X-Panel-Token` (dueño, HMAC, vencimiento y generación) o `X-Panel-Clave` (equipo). El dueño solo ve su tienda. El teléfono no sale en claro. Los fallos cuentan para un límite por IP; un acierto no se bloquea. En Cloud Run la IP es el último valor de `X-Forwarded-For`.
+- `POST /internal/tareas/procesar` solo existe con `GEMMYPE_COLA=cloudtasks`. Exige un ID token de Google cuya audiencia es la URL HTTPS del servicio, el emisor es Google, el email es la cuenta configurada y `email_verified` es verdadero. No usa las cabeceras `X-CloudTasks-*` como identidad. En modo inline el endpoint responde 404.
+- `POST /api/mensaje` responde 404 salvo `ENABLE_DEMO_API=1`.
+- Los secretos (`GEMINI_API_KEY`, tokens de Meta, `META_APP_SECRET`, `PANEL_CLAVE`, `PANEL_SECRETO`) son `SecretStr`. No van en el repositorio. `.env.example` solo tiene placeholders.
+
+La deduplicación por id de mensaje y la transacción del almacén están descritas en `cola.md`. Cloud Tasks puede reentregar y no conserva el orden; la consistencia queda en esa deduplicación y en la transacción.
 
 ## Flujos de integración
 
@@ -21,11 +49,9 @@ GemMype organiza su backend como un monolito modular. FastAPI publica la API, el
 - Una sesión de panel consulta `/api/panel` y puede escribir por `/api/panel/comandos`. La API también expone `/api/panel/eventos`. El frontend actual refresca el panel mediante polling.
 - Un cliente MCP autorizado opera sobre la misma tienda y el mismo almacén. Una escritura MCP es visible en la siguiente actualización del panel. Los tokens de MCP y de panel tienen alcances independientes.
 
-Consulta [agentes](agentes.md), [eventos](eventos.md), [cola](cola.md) y [despliegue](despliegue.md).
+## Evidencia local
 
-## Evidencia local de A7
-
-Validación sobre `main` en `62799ba`, con almacén temporal, Uvicorn local y servicios externos simulados.
+Validación con almacén temporal, Uvicorn local y servicios externos simulados.
 
 | Métrica del Plan A | Resultado |
 |---|---|
@@ -35,6 +61,4 @@ Validación sobre `main` en `62799ba`, con almacén temporal, Uvicorn local y se
 | 4. Trazas de ejecución | `curl -N` recibió inicio, paso de persistencia y fin. Las pruebas ADK cubren percepción, orquestación, validación y metadatos. |
 | 5. Validación obligatoria | La prueba de omisión del validador falla de forma controlada y la prueba de webhook confirma que una propuesta descartada no se persiste. |
 | 6. Registro de agentes | `test_registro_de_agentes` comprueba el contrato. |
-| 7. CD y ejecución real | Pendiente de los probes, logs estructurados, CD de Cloud Run y validación con credenciales reales. |
-
-La prueba local confirmó una sola venta persistida y revisó que el token de panel y la firma no aparecieran en los logs. El cierre de A7 requiere la evidencia de infraestructura de la métrica 7 y registrar el resultado en Engram.
+| 7. CD y ejecución real | Probes, logs estructurados y CD de Cloud Run siguen en el Plan D. `/api/salud` responde 200 en Cloud Run. |

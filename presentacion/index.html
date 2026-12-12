@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="es-PE">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#102a23" />
+    <meta name="description" content="GemMype: del chat al registro para los pequeños comercios del Perú." />
+    <title>GemMype — Del chat al registro</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <header class="topbar flex items-center justify-between gap-4">
+      <a class="brand inline-flex items-center gap-2" href="#inicio" aria-label="GemMype, portada">
+        <span class="brand-mark" aria-hidden="true">✦</span> GemMype
+      </a>
+      <span class="edition">CUADERNO DE CAMPO / PERÚ</span>
+      <button class="screen-toggle control" type="button" aria-label="Activar pantalla completa" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
+      </button>
+    </header>
+
+    <main id="deck">
+      <section id="inicio" class="slide hero" aria-labelledby="titulo">
+        <div class="frame grid lg:grid-cols-[1.05fr_.95fr] items-center gap-8">
+          <div class="intro">
+            <p class="eyebrow">01 / GemMype · DevFest</p>
+            <h1 id="titulo" tabindex="-1">Del chat<br />al <em>registro.</em></h1>
+            <p class="lead">La bodega habla por WhatsApp. GemMype convierte lo que cuenta en ventas, stock y fiados que puede consultar.</p>
+            <a class="action inline-flex items-center gap-3" href="#panorama">Ver el contexto <span aria-hidden="true">→</span></a>
+          </div>
+          <div class="hero-visual relative grid place-items-center" aria-hidden="true">
+            <div class="orbit-grid"></div>
+            <div class="orbit-fallback"></div>
+            <div id="orbita" class="orbit"></div>
+            <div class="receipt hero-receipt">
+              <span class="ticket-head">GEMMYPE <span>✦</span></span>
+              <span class="ticket-label">REGISTRO DE TIENDA</span>
+              <p>Del mostrador<br />al inventario.</p>
+              <span class="ticket-rule"></span>
+              <span class="ticket-label">TEXTO · AUDIO · FOTO</span>
+            </div>
+            <span class="visual-tag">FIG. 01 / MENSAJE → MOVIMIENTO</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="panorama" class="slide paper" aria-labelledby="mercado">
+        <div class="frame">
+          <p class="eyebrow">02 / Panorama · Perú</p>
+          <h2 id="mercado" tabindex="-1">El reto de empezar<br />a llevar el negocio.</h2>
+          <div class="stat-grid grid gap-3 md:grid-cols-3">
+            <article class="stat"><strong>2,33 M</strong><p>MIPYME formales en 2024.</p><a href="#fuentes">PRODUCE ↘</a></article>
+            <article class="stat"><strong>99,3 %</strong><p>Del total de empresas formales fueron MIPYME en 2024.</p><a href="#fuentes">PRODUCE ↘</a></article>
+            <article class="stat"><strong>82,3 %</strong><p>De las personas ocupadas en Juliaca tuvo empleo informal en 2025.</p><a href="#fuentes">INEI · EPEN ↘</a></article>
+          </div>
+          <p class="annotation">MYPE = micro y pequeña empresa; MIPYME incluye a las medianas. Las dos primeras cifras cuentan empresas formales; la tercera mide empleo y corresponde a una ciudad.</p>
+        </div>
+      </section>
+
+      <section id="mostrador" class="slide mint" aria-labelledby="aporte">
+        <div class="frame">
+          <p class="eyebrow">03 / A pie de mostrador</p>
+          <h2 id="aporte" tabindex="-1">Cada conversación<br />deja una cuenta clara.</h2>
+          <div class="ledger grid gap-x-8 md:grid-cols-2">
+            <article><span>01</span><div><h3>Ventas y compras</h3><p>Registrar lo vendido y las entradas de mercadería para mantener el stock al día.</p></div></article>
+            <article><span>02</span><div><h3>Fiados y abonos</h3><p>Consultar cuánto queda pendiente por cliente al registrar deudas y pagos.</p></div></article>
+            <article><span>03</span><div><h3>Gastos e historial</h3><p>Separar los gastos operativos de otros movimientos y revisar lo registrado.</p></div></article>
+            <article><span>04</span><div><h3>Inventario y panel</h3><p>Consultar existencias y ver la actividad de la tienda desde un enlace personal.</p></div></article>
+          </div>
+        </div>
+      </section>
+
+      <section id="gemini" class="slide ink" aria-labelledby="modelo">
+        <div class="frame">
+          <p class="eyebrow">04 / La pieza multimodal</p>
+          <h2 id="modelo" tabindex="-1">Gemini interpreta.<br /><em>GemMype valida.</em></h2>
+          <ol class="pipeline grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <li><span>01 / ENTRADA</span><h3>WhatsApp</h3><p>El dueño escribe, dicta un audio o envía una foto.</p></li>
+            <li><span>02 / PROPUESTA</span><h3>Gemini</h3><p>Interpreta el mensaje con el catálogo y propone una función con argumentos.</p></li>
+            <li><span>03 / CONTROL</span><h3>GemMype</h3><p>Valida según la operación. Si algo es ambiguo, pide aclaración.</p></li>
+            <li><span>04 / RESULTADO</span><h3>Registro</h3><p>El backend guarda el movimiento, responde y lo refleja en el panel.</p></li>
+          </ol>
+          <p class="annotation">La integración ocurre en el servidor. La tienda solo conversa por WhatsApp; Gemini no escribe en la base de datos.</p>
+        </div>
+      </section>
+
+      <section id="demo" class="slide paper" aria-labelledby="ejemplo">
+        <div class="frame grid items-center gap-8 lg:grid-cols-[.95fr_1.05fr]">
+          <div>
+            <p class="eyebrow">05 / Simulación en el pitch</p>
+            <h2 id="ejemplo" tabindex="-1">Un audio,<br />dos movimientos.</h2>
+            <p class="lead">Una venta al contado y un fiado pueden llegar en el mismo mensaje. Así se vería el registro si el catálogo y las cantidades pasan la validación.</p>
+          </div>
+          <figure class="demo-board">
+            <figcaption class="ticket-label">CONVERSACIÓN DE EJEMPLO <span>●</span></figcaption>
+            <blockquote>«Vendí dos leches y le fié un arroz a Rosa».</blockquote>
+            <button type="button" class="action demo-trigger" aria-controls="resultado" aria-expanded="false" hidden>Ver resultado <span aria-hidden="true">→</span></button>
+            <div id="resultado" class="demo-result">
+              <div><span>Venta al contado</span><strong>2 leches</strong></div>
+              <div><span>Fiado a Rosa</span><strong>1 arroz</strong></div>
+              <p>Ejemplo ilustrativo · no llama a la API ni escribe datos.</p>
+            </div>
+          </figure>
+        </div>
+      </section>
+
+      <section id="piloto" class="slide mint" aria-labelledby="medicion">
+        <div class="frame">
+          <p class="eyebrow">06 / Próximo paso</p>
+          <h2 id="medicion" tabindex="-1">Lo que falta demostrar<br />en tiendas reales.</h2>
+          <div class="ledger grid gap-x-8 md:grid-cols-2">
+            <article><span>01</span><div><h3>Tiempo</h3><p>¿Cuánto toma dejar un movimiento bien registrado comparado con el método actual?</p></div></article>
+            <article><span>02</span><div><h3>Exactitud</h3><p>¿Cuántos registros requieren corrección? ¿Coinciden el stock y el conteo físico?</p></div></article>
+            <article><span>03</span><div><h3>Uso sostenido</h3><p>¿Qué tiendas siguen usando el producto y qué abandonan: texto, audio o foto?</p></div></article>
+            <article><span>04</span><div><h3>Costo</h3><p>¿Cuánto cuesta por tienda activa, contando la mensajería, Gemini y el soporte?</p></div></article>
+          </div>
+          <p class="annotation">Prototipo conectado a internet. No se ha medido el ahorro ni se ofrece cumplimiento tributario o facturación.</p>
+        </div>
+      </section>
+
+      <section id="fuentes" class="slide ink" aria-labelledby="referencias">
+        <div class="frame">
+          <p class="eyebrow">07 / Fuentes y alcance</p>
+          <h2 id="referencias" tabindex="-1">Menos pasos para registrar.<br /><em>Más claridad para decidir.</em></h2>
+          <ul class="sources grid gap-3 md:grid-cols-2">
+            <li><a href="https://www.gob.pe/institucion/produce/noticias/1299194"><span>01 / PRODUCE</span>MIPYME formales en 2024 <b aria-hidden="true">↗</b></a></li>
+            <li><a href="https://www.gob.pe/institucion/inei/noticias/1353666"><span>02 / INEI</span>Mercado laboral en 2025 <b aria-hidden="true">↗</b></a></li>
+            <li><a href="https://ai.google.dev/gemini-api/docs/function-calling"><span>03 / GOOGLE AI</span>Gemini API · Function Calling <b aria-hidden="true">↗</b></a></li>
+            <li><a href="./informe-mypes-peru.md" download="informe-mypes-peru.md"><span>04 / GEMMYPE</span>Descargar el informe completo <b aria-hidden="true">↓</b></a></li>
+          </ul>
+          <p class="annotation">El informe amplía el diagnóstico, explica cómo conectar Gemini en el backend y propone un piloto con métricas.</p>
+          <a class="action inline-flex items-center gap-3" href="#inicio">Volver a la portada <span aria-hidden="true">↑</span></a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="navbar items-center justify-between gap-3" hidden>
+      <nav class="step-nav flex items-center gap-1" aria-label="Ir a una diapositiva"></nav>
+      <span class="slide-count" aria-live="polite" aria-atomic="true"></span>
+      <nav class="controls flex gap-2" aria-label="Anterior y siguiente">
+        <button class="control prev" type="button" aria-label="Diapositiva anterior">←</button>
+        <button class="control next" type="button" aria-label="Diapositiva siguiente">→</button>
+      </nav>
+    </footer>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
