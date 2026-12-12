@@ -30,7 +30,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 
-import acceso
+from app.modules.acceso import application as acceso
 from app.modules.negocio import application as negocio
 
 log = logging.getLogger("gemmype.wa")

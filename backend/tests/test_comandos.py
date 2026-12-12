@@ -3,7 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from conftest import CABECERA_ADMIN, NUMERO
 
-import acceso
+from app.modules.acceso import application as acceso
 from app.modules.negocio import application as negocio
 
 URL = "/api/panel/comandos"

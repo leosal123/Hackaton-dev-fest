@@ -13,13 +13,14 @@ import base64
 import hashlib
 import hmac
 import json
-import os
 import time
 from typing import Any
 
+from app import config
+
 
 def _secreto() -> bytes:
-    return os.getenv("PANEL_SECRETO", "").strip().encode()
+    return config.ajustes().panel_secreto.get_secret_value().strip().encode()
 
 
 def disponible() -> bool:

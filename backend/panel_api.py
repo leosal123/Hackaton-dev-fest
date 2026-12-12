@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 
 import contratos
+from app.modules.acceso import application as acceso
 from app.modules.negocio import application as negocio
 
 router = APIRouter()
@@ -87,7 +88,6 @@ def _autenticar(request: Request, clave: str | None, token: str | None) -> tuple
     Primero se valida: un acierto nunca se bloquea (así un atacante no deja fuera a los jurados).
     Solo los fallos cuentan para el límite, por IP del cliente.
     """
-    import acceso
 
     admin = os.getenv("PANEL_CLAVE", "").strip()
     if not admin and not acceso.disponible():
@@ -103,7 +103,6 @@ def _autenticar(request: Request, clave: str | None, token: str | None) -> tuple
 
 
 def _vista_tienda(numero: str, est: dict[str, Any], modo: str) -> dict[str, Any]:
-    import acceso
 
     perfil = est["perfil"]
     return {
@@ -119,7 +118,6 @@ def _vista_tienda(numero: str, est: dict[str, Any], modo: str) -> dict[str, Any]
 
 
 def _numero_admin(tienda: str | None) -> str:
-    import acceso
 
     if not tienda:
         return _numero_panel()
@@ -160,7 +158,6 @@ def panel(request: Request, tienda: str | None = None, x_panel_clave: str | None
 @router.get("/api/tiendas", response_model=contratos.TiendasRespuesta)
 def tiendas(request: Request, x_panel_clave: str | None = Header(None)) -> Any:
     """Vista de todas las tiendas para el equipo o el jurado (solo con la clave del equipo)."""
-    import acceso
 
     _autenticar(request, x_panel_clave, None)
     lista = _cacheado("lista", 4, negocio.listar)
