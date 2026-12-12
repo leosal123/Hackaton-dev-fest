@@ -1,0 +1,72 @@
+.totales {
+  display: grid;
+  gap: var(--e-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+}
+
+.fichas {
+  display: grid;
+  gap: var(--e-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+}
+
+.nombre {
+  font-size: var(--t-lg);
+}
+
+.enlace {
+  color: inherit;
+}
+
+.enlace::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.enlace:focus-visible {
+  outline: none;
+}
+
+.enlace:focus-visible::after {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+  border-radius: var(--r-m);
+}
+
+.datos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--e-2) var(--e-4);
+  margin: 0;
+}
+
+.datos dt {
+  color: var(--texto-suave);
+  font-size: var(--t-xs);
+  font-weight: 700;
+}
+
+.datos dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fichas > li {
+    animation: aparecerTienda 350ms var(--espera-tienda, 0ms) cubic-bezier(.2,.7,.3,1) both;
+  }
+
+  .fichas > li:nth-child(2) { --espera-tienda: 55ms; }
+  .fichas > li:nth-child(3) { --espera-tienda: 110ms; }
+  .fichas > li:nth-child(4) { --espera-tienda: 165ms; }
+}
+
+@keyframes aparecerTienda {
+  from { opacity: .8; translate: 0 7px; }
+  to { opacity: 1; translate: 0 0; }
+}

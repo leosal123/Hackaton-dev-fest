@@ -1,5 +1,6 @@
 export const CLAVE_TEMA = 'gemmype-tema'
 export const EVENTO_TEMA = 'gemmype:tema'
+export const ESQUEMA_POR_DEFECTO = 'light'
 
 const consultaOscuro = () => window.matchMedia('(prefers-color-scheme: dark)')
 
@@ -23,7 +24,7 @@ export function leerPreferencia() {
 }
 
 export function aplicarPreferencia(preferencia) {
-  obtenerMeta().content = preferencia ?? 'light dark'
+  obtenerMeta().content = preferencia ?? ESQUEMA_POR_DEFECTO
   window.dispatchEvent(new Event(EVENTO_TEMA))
 }
 
@@ -39,13 +40,12 @@ export function guardarPreferencia(preferencia) {
 export function esquemaActual() {
   const contenido = obtenerMeta().content
   if (contenido === 'light' || contenido === 'dark') return contenido
-  return consultaOscuro().matches ? 'dark' : 'light'
+  return ESQUEMA_POR_DEFECTO
 }
 
 export function alternarEsquema() {
   const objetivo = esquemaActual() === 'dark' ? 'light' : 'dark'
-  const sistema = consultaOscuro().matches ? 'dark' : 'light'
-  const preferencia = objetivo === sistema ? null : objetivo
+  const preferencia = objetivo === ESQUEMA_POR_DEFECTO ? null : objetivo
   guardarPreferencia(preferencia)
   aplicarPreferencia(preferencia)
 }

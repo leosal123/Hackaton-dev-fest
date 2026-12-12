@@ -23,6 +23,12 @@ const pares = [
   ['marca', 'superficie', TEXTO],
   ['marca', 'marca-fondo', TEXTO],
   ['marca-sobre', 'marca', TEXTO],
+  ['texto', 'menta', TEXTO],
+  ['texto-suave', 'menta', TEXTO],
+  ['marca', 'menta', TEXTO],
+  ['texto', 'acento-fondo', TEXTO],
+  ['texto-suave', 'acento-fondo', TEXTO],
+  ['acento-sobre', 'acento', TEXTO],
   ...tonos.flatMap((tono) => [
     [`${tono}-tinta`, `${tono}-fondo`, TEXTO],
     [`${tono}-tinta`, 'superficie', TEXTO],

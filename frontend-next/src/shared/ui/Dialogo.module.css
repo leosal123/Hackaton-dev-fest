@@ -1,0 +1,18 @@
+.dialogo {
+  width: min(28rem, calc(100vw - 2 * var(--e-4)));
+  padding: var(--e-5);
+  border: 1.5px solid var(--linea);
+  border-radius: var(--r-l);
+  background: var(--superficie);
+  color: var(--texto);
+}
+
+.dialogo[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+}
+
+.dialogo::backdrop {
+  background: oklch(0% 0 0 / 0.45);
+}

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 import { Badge } from './Badge.jsx'
+import { Barra } from './Barra.jsx'
 import { Card } from './Card.jsx'
 import { Importe } from './Importe.jsx'
 import { Tabs } from './Tabs.jsx'
@@ -54,5 +55,19 @@ describe('componentes base', () => {
     expect(screen.getByRole('tab', { name: 'Stock' })).toHaveFocus()
     await userEvent.keyboard('{ArrowRight}')
     expect(screen.getByRole('tab', { name: 'Hoy' })).toHaveFocus()
+  })
+})
+
+describe('Barra', () => {
+  it('se dibuja con pasos de 10 % y sin estilos en línea', () => {
+    const { container } = render(<Barra valor={0.37} tono="stock" />)
+    const relleno = container.querySelector('[data-paso]')
+    expect(relleno).toHaveAttribute('data-paso', '4')
+    expect(container.querySelector('[style]')).toBeNull()
+  })
+
+  it('acota los valores fuera de rango', () => {
+    const { container } = render(<Barra valor={3} />)
+    expect(container.querySelector('[data-paso]')).toHaveAttribute('data-paso', '10')
   })
 })

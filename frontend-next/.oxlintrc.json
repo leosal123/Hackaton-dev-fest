@@ -19,5 +19,5 @@
     "react/jsx-key": "error",
     "react/react-in-jsx-scope": "off"
   },
-  "ignorePatterns": ["dist"]
+  "ignorePatterns": ["dist", ".claude", ".agents"]
 }

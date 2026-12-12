@@ -9,30 +9,28 @@ const meta = () => document.querySelector('meta[name="color-scheme"]')
 describe('esquema de color', () => {
   beforeEach(() => {
     localStorage.clear()
-    document.head.innerHTML = '<meta name="color-scheme" content="light dark">'
+    document.head.innerHTML = '<meta name="color-scheme" content="light">'
   })
 
   afterEach(() => vi.restoreAllMocks())
 
-  it('sigue al sistema mientras no haya preferencia guardada', () => {
+  it('usa el claro de la marca mientras no haya preferencia guardada, aunque el sistema sea oscuro', () => {
     simularSistema(true)
-    expect(esquemaActual()).toBe('dark')
-    simularSistema(false)
     expect(esquemaActual()).toBe('light')
   })
 
-  it('alternar guarda el esquema opuesto al del sistema y lo refleja en el meta', () => {
-    simularSistema(false)
+  it('alternar guarda el oscuro y lo refleja en el meta', () => {
+    simularSistema(true)
     alternarEsquema()
     expect(localStorage.getItem(CLAVE_TEMA)).toBe('dark')
     expect(meta().content).toBe('dark')
   })
 
-  it('alternar de vuelta al esquema del sistema borra la preferencia', () => {
+  it('volver al claro borra la preferencia', () => {
     simularSistema(false)
     alternarEsquema()
     alternarEsquema()
     expect(localStorage.getItem(CLAVE_TEMA)).toBeNull()
-    expect(meta().content).toBe('light dark')
+    expect(meta().content).toBe('light')
   })
 })
