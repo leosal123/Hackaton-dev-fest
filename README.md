@@ -1,1 +1,1 @@
-# Hackaton-dev-fest
+# GemMype-prototype
