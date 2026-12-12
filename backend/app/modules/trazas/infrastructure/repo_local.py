@@ -37,6 +37,9 @@ class RepoTrazasLocal(RepositorioTrazas):
     def __init__(self) -> None:
         self._lock = threading.Lock()
 
+    def _leer_indice(self, tienda: str) -> dict[str, Any]:
+        return _leer_todo().get(tienda, {}).get("indice", nuevo_indice())
+
     def _agregar(self, evento: str, payload: PayloadInicio | PayloadPaso | PayloadFin) -> int:
         with self._lock:
             todo = _leer_todo()

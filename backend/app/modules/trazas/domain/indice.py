@@ -22,3 +22,12 @@ def asignar(indice: dict[str, Any], id_ejecucion: str) -> tuple[int, list[int]]:
     while len(ejecuciones) > RETENCION_EJECUCIONES:
         descartados.extend(ejecuciones.pop(0)["seqs"])
     return seq, descartados
+
+
+def desde_ultimas(indice: dict[str, Any], n: int) -> int:
+    if n <= 0:
+        return int(indice["seq"])
+    ejecuciones = indice["ejecuciones"]
+    if len(ejecuciones) < n:
+        return 0
+    return min(min(e["seqs"]) for e in ejecuciones[-n:]) - 1

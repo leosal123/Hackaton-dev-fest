@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import re
 from abc import ABC, abstractmethod
+from typing import Any
 
+from app.modules.trazas.domain import indice
 from app.modules.trazas.domain.eventos import EventoEjecucion, PayloadFin, PayloadInicio, PayloadPaso
 
 FORMATO_TIENDA = re.compile(r"[0-9a-f]{12}")
@@ -37,6 +39,12 @@ class RepositorioTrazas(ABC):
         if limite <= 0:
             return []
         return self._leer(tienda, max(desde_id, 0), min(limite, LIMITE_MAXIMO))
+
+    def desde_ultimas(self, tienda: str, n: int) -> int:
+        return indice.desde_ultimas(self._leer_indice(_tienda_valida(tienda)), n)
+
+    @abstractmethod
+    def _leer_indice(self, tienda: str) -> dict[str, Any]: ...
 
     @abstractmethod
     def _agregar(self, evento: str, payload: PayloadInicio | PayloadPaso | PayloadFin) -> int: ...

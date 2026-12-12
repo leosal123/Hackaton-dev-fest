@@ -33,6 +33,10 @@ class RepoTrazasFirestore(RepositorioTrazas):
     def _ref(self, tienda: str) -> Any:
         return self._cliente().collection("trazas").document(tienda)
 
+    def _leer_indice(self, tienda: str) -> dict[str, Any]:
+        snap = self._ref(tienda).get()
+        return snap.to_dict() if snap.exists else nuevo_indice()
+
     def _agregar(self, evento: str, payload: PayloadInicio | PayloadPaso | PayloadFin) -> int:
         from google.cloud import firestore
 

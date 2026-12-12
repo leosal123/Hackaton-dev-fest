@@ -19,7 +19,7 @@ from app.modules.trazas.infrastructure.repo_local import RepoTrazasLocal
 
 __all__ = [
     "EjecucionFin", "EjecucionInicio", "EjecucionPaso", "EventoEjecucion", "Herramienta", "PayloadFin", "PayloadInicio",
-    "PayloadPaso", "TokensEjecucion", "agregar_componentes", "finalizar", "iniciar", "leer_eventos", "paso",
+    "PayloadPaso", "TokensEjecucion", "agregar_componentes", "desde_ultimas", "finalizar", "iniciar", "leer_eventos", "paso",
 ]
 
 USAR_FIRESTORE = config.ajustes().gemmype_store.lower() == "firestore"
@@ -41,6 +41,10 @@ def paso(payload: PayloadPaso) -> int:
 
 def finalizar(payload: PayloadFin) -> int:
     return _repo().finalizar(payload)
+
+
+def desde_ultimas(tienda: str, n: int) -> int:
+    return _repo().desde_ultimas(tienda, n)
 
 
 def leer_eventos(tienda: str, desde_id: int, limite: int) -> list[EventoEjecucion]:

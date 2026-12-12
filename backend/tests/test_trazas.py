@@ -141,7 +141,7 @@ class RefFalsa:
     def __init__(self, almacen):
         self.almacen = almacen
 
-    def get(self, transaction):
+    def get(self, transaction=None):
         return SnapFalso(self.almacen.get("indice"))
 
     def collection(self, nombre):
@@ -201,3 +201,59 @@ def test_limite_se_acota_y_desde_id_negativo_equivale_a_cero():
         trazas.iniciar(inicio("ej-1"))
     assert len(trazas.leer_eventos(TIENDA, 0, 100_000)) == 500
     assert [e.id for e in trazas.leer_eventos(TIENDA, -5, 2)] == [1, 2]
+
+
+class RepoFirestoreFalso(repo_firestore.RepoTrazasFirestore):
+    def __init__(self, almacen):
+        super().__init__()
+        self._falso = RefFalsa(almacen)
+
+    def _ref(self, tienda):
+        return self._falso
+
+
+def test_desde_ultimas_es_cero_si_hay_menos_ejecuciones_que_las_pedidas():
+    assert trazas.desde_ultimas(TIENDA, 20) == 0
+    for i in range(19):
+        ejecucion(f"ej-{i}")
+    assert trazas.desde_ultimas(TIENDA, 20) == 0
+
+
+def test_desde_ultimas_devuelve_el_seq_anterior_al_primer_evento_de_las_ultimas_n():
+    for i in range(25):
+        ejecucion(f"ej-{i}")
+    ejecucion("ej-otra", OTRA)
+    desde = trazas.desde_ultimas(TIENDA, 20)
+    assert desde == 15
+    eventos = trazas.leer_eventos(TIENDA, desde, 1000)
+    assert len(eventos) == 60 and eventos[0].id == 16 and {e.data.id for e in eventos} == {f"ej-{i}" for i in range(5, 25)}
+    assert trazas.desde_ultimas(TIENDA, 25) == 0 and trazas.desde_ultimas(TIENDA, 1) == 72
+    assert trazas.desde_ultimas(OTRA, 1) == 0
+
+
+def test_desde_ultimas_con_n_no_positivo_no_reproduce_nada():
+    ejecucion("ej-1")
+    assert trazas.desde_ultimas(TIENDA, 0) == 3 and trazas.leer_eventos(TIENDA, trazas.desde_ultimas(TIENDA, 0), 10) == []
+
+
+def test_desde_ultimas_respeta_la_retencion():
+    for i in range(60):
+        ejecucion(f"ej-{i}")
+    assert trazas.desde_ultimas(TIENDA, 20) == 120
+    assert trazas.desde_ultimas(TIENDA, 50) == 30 and trazas.desde_ultimas(TIENDA, 51) == 0
+
+
+def test_desde_ultimas_exige_el_formato_de_tienda():
+    with pytest.raises(ValueError, match="tienda"):
+        trazas.desde_ultimas("51900000001", 20)
+
+
+def test_desde_ultimas_en_firestore_usa_el_indice_de_la_tienda():
+    almacen = {}
+    ref = RefFalsa(almacen)
+    for i in range(25):
+        for evento in ("ejecucion.inicio", "ejecucion.fin"):
+            repo_firestore.escribir_evento(TxFalsa(almacen), ref, evento, inicio(f"ej-{i}"))
+    repo = RepoFirestoreFalso(almacen)
+    assert repo.desde_ultimas(TIENDA, 20) == 10 and repo.desde_ultimas(TIENDA, 26) == 0 and repo.desde_ultimas(TIENDA, 0) == 50
+    assert RepoFirestoreFalso({}).desde_ultimas(TIENDA, 5) == 0
