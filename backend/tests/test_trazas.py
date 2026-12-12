@@ -168,3 +168,9 @@ def test_la_transaccion_de_firestore_incrementa_seq_escribe_el_evento_y_recorta(
     eventos = {clave for clave in almacen if clave != "indice"}
     assert ("eventos", "1") not in eventos and ("eventos", "51") in eventos and len(eventos) == 50
     assert almacen[("eventos", "51")]["event"] == "ejecucion.inicio" and almacen[("eventos", "51")]["data"]["tienda"] == TIENDA
+
+
+@pytest.mark.parametrize("valor,esperado", [("", "trazas.json"), ("estado.json", "trazas.json"), ("/tmp/datos/estado.json", "/tmp/datos/trazas.json")])
+def test_la_ruta_de_trazas_se_deriva_del_directorio_de_datos_aunque_este_vacio(monkeypatch, valor, esperado):
+    monkeypatch.setenv("GEMMYPE_DATA", valor)
+    assert str(repo_local.ruta_por_defecto()) == esperado

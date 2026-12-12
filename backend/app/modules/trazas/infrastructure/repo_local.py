@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+from pathlib import Path
 from typing import Any
 
 from app import config
@@ -10,7 +11,12 @@ from app.modules.trazas.domain.eventos import EventoEjecucion, PayloadFin, Paylo
 from app.modules.trazas.domain.indice import asignar, nuevo_indice
 from app.modules.trazas.domain.repositorio import RepositorioTrazas
 
-RUTA = config.ajustes().gemmype_data.with_name("trazas.json")
+
+def ruta_por_defecto() -> Path:
+    return config.ajustes().gemmype_data.parent / "trazas.json"
+
+
+RUTA = ruta_por_defecto()
 
 
 def _leer_todo() -> dict[str, Any]:
