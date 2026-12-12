@@ -24,6 +24,7 @@ import unicodedata
 from collections import defaultdict, deque
 from typing import Any, Awaitable, Callable
 from urllib.parse import urlparse
+from uuid import uuid4
 
 import httpx
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query, Request
@@ -569,21 +570,31 @@ async def _responder(numero: str, r: dict[str, Any], origen: str, texto_in: str 
     if partes:
         await _decir(numero, "\n\n".join(dict.fromkeys(partes)))
     if bol:
-        pend = {"tipo": "boleta", **bol}
-        negocio.transaccion(numero, lambda e: e.__setitem__("pendiente", pend))
+        referencia = _guardar_pendiente(numero, "boleta", bol)
         sug = {"compra": "una *compra de mercadería*", "gasto": "un *gasto del negocio*", "venta": "una *venta tuya*"}[bol["sugerencia"]]
         det = f"\n{bol['resumen']}" if bol.get("resumen") else ""
         await _decir_botones(
             numero,
             f"🧾 Leí una boleta de *{bol['comercio']}* por {negocio.fmt(bol['total'])}.{det}\n\n"
             f"Creo que es {sug}. ¿Cómo la registro?",
-            [("bol:compra", "Compra (stock)"), ("bol:gasto", "Gasto del negocio"), ("bol:venta", "Fue una venta")])
+            [(f"bol:{referencia}:{eleccion}", titulo) for eleccion, titulo in BOTONES_BOLETA.items()])
     elif conf:
-        negocio.transaccion(numero, lambda e: e.__setitem__("pendiente", {"accion": conf["accion"], "opciones": conf["opciones"]}))
-        await _decir_botones(numero, conf["pregunta"], [(f"conf:{i}", o["etiqueta"]) for i, o in enumerate(conf["opciones"])])
+        opciones = conf["opciones"][:3]  # Solo se pueden mostrar tres botones en WhatsApp.
+        referencia = _guardar_pendiente(numero, "confirmacion", {"accion": conf["accion"], "opciones": opciones})
+        await _decir_botones(numero, conf["pregunta"], [(f"conf:{referencia}:{i}", o["etiqueta"]) for i, o in enumerate(opciones)])
     elif not partes:
         await _decir(numero, (r.get("respuesta") or "No encontré ventas, gastos ni fiados en tu mensaje.")
                      + "\nPrueba: «vendí 3 aceites y fié 2 fideos a Don Pedro».")
+
+
+BOTONES_BOLETA = {"compra": "Compra (stock)", "gasto": "Gasto del negocio", "venta": "Fue una venta"}
+
+
+def _guardar_pendiente(numero: str, tipo: str, datos: dict[str, Any]) -> str:
+    referencia = uuid4().hex
+    pendiente = {**datos, "tipo": tipo, "referencia": referencia}
+    negocio.transaccion(numero, lambda e: e.__setitem__("pendiente", pendiente))
+    return referencia
 
 
 def _ops_boleta(p: dict[str, Any], eleccion: str) -> list[dict[str, Any]]:
@@ -605,36 +616,37 @@ async def _confirmar(numero: str, boton_id: str) -> None:
         if len(partes) == 3 and partes[1] in ("ok", "no"):
             await _decir(numero, mcp_app.resolver_aprobacion(numero, partes[2], partes[1] == "ok"))
         return
-    if boton_id.startswith("bol:"):
-        eleccion = boton_id.split(":", 1)[1]
-
-        def resolver_boleta(e: dict[str, Any]) -> list[str] | None:
-            p = e.get("pendiente")
-            if eleccion not in ("compra", "gasto", "venta") or not p or p.get("tipo") != "boleta":
-                return None
-            e["pendiente"] = None
-            lineas, _ = negocio.aplicar_ops(e, _ops_boleta(p, eleccion), "boleta")
-            negocio.log_chat(e, "dueno", f"🔘 Es: {eleccion}", "boton")
-            return lineas
-
-        lineas = negocio.transaccion(numero, resolver_boleta)
-        await _decir(numero, "✅ Registrado:\n" + "\n".join(lineas) if lineas else "Esa boleta ya no está pendiente.")
+    prefijo, _, resto = boton_id.partition(":")
+    if prefijo not in ("bol", "conf"):
         return
-    if not boton_id.startswith("conf:"):
+    referencia, _, eleccion = resto.partition(":")
+    es_boleta = prefijo == "bol"
+    tipo = "boleta" if es_boleta else "confirmacion"
+    aviso = "Esa boleta ya no está pendiente." if es_boleta else "Esa confirmación ya no está vigente."
+    if not re.fullmatch(r"[0-9a-f]{32}", referencia) or not eleccion:
+        await _decir(numero, aviso)
         return
 
     def resolver(e: dict[str, Any]) -> list[str] | None:
         p = e.get("pendiente")
-        try:
-            op = p["opciones"][int(boton_id.split(":", 1)[1])]
-        except (TypeError, KeyError, ValueError, IndexError):
+        if not isinstance(p, dict) or p.get("tipo") != tipo or p.get("referencia") != referencia:
             return None
+        if es_boleta:
+            if eleccion not in BOTONES_BOLETA:
+                return None
+            lineas, _ = negocio.aplicar_ops(e, _ops_boleta(p, eleccion), "boleta")
+            negocio.log_chat(e, "dueno", f"🔘 Es: {eleccion}", "boton")
+        else:
+            op = next((o for i, o in enumerate(p["opciones"]) if str(i) == eleccion), None)
+            if op is None:
+                return None
+            acc = p["accion"]
+            lineas, _ = negocio.aplicar_ops(e, [{"tipo": acc["tipo"], "producto": op["producto"],
+                                                 "cantidad": acc["cantidad"], "cliente": acc.get("cliente")}], "confirmación")
+            negocio.log_chat(e, "dueno", f"🔘 {op.get('etiqueta') or 'Opción elegida'}", "boton")
         e["pendiente"] = None
-        acc = p["accion"]
-        lineas, _ = negocio.aplicar_ops(e, [{"tipo": acc["tipo"], "producto": op["producto"],
-                                             "cantidad": acc["cantidad"], "cliente": acc.get("cliente")}], "confirmación")
-        negocio.log_chat(e, "dueno", f"🔘 {op.get('etiqueta') or 'Opción elegida'}", "boton")
         return lineas
 
     lineas = negocio.transaccion(numero, resolver)
-    await _decir(numero, "✅ Confirmado:\n" + "\n".join(lineas) if lineas else "Esa confirmación ya no está vigente.")
+    exito = "✅ Registrado:" if es_boleta else "✅ Confirmado:"
+    await _decir(numero, exito + "\n" + "\n".join(lineas) if lineas else aviso)
