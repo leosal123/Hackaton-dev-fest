@@ -33,8 +33,11 @@ def ejecutar(
             raise EjecucionRechazada("tiempo excedido")
         args = _sustituir(paso["args"], argumentos)
         if "fuente" in args:
-            filas = [dict(fila) for fila in datos[args["fuente"]]]
-        if len(filas) > MAX_FILAS:
+            origen = datos[args["fuente"]]
+            if len(origen) > MAX_FILAS:
+                raise EjecucionRechazada("límite de filas excedido")
+            filas = [dict(fila) for fila in origen]
+        elif len(filas) > MAX_FILAS:
             raise EjecucionRechazada("límite de filas excedido")
         operacion = OPERACIONES.get(paso["primitiva"])
         if operacion is None:

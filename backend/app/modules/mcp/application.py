@@ -176,9 +176,10 @@ async def proponer(numero: str, descripcion: str) -> str:
     except TopeFunciones as e:
         raise ToolError(str(e)) from None
     if _notificar is not None:
+        pasos = ", ".join(str(paso.get("primitiva", "")) for paso in spec["plan"])
         await _notificar(
             numero,
-            f"¿Apruebas la función {spec['nombre']}?\n{spec['descripcion'][:200]}",
+            f"¿Apruebas la función {spec['nombre']}?\n{spec['descripcion']}\nPasos: {pasos}",
             [(f"fn:ok:{funcion_id}", "Aprobar"), (f"fn:no:{funcion_id}", "Rechazar")],
         )
     return f"Quedó como propuesta. El dueño tiene que aprobarla antes de usarla. Id: {funcion_id}"

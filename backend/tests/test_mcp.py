@@ -162,6 +162,7 @@ def test_propuesta_no_se_lista_y_la_activa_solo_sale_en_su_tienda(tienda_lista, 
 
     resultado = _correr(NUMERO, proponer)
     assert not resultado.is_error and avisos and avisos[0][0] == NUMERO
+    assert SPEC["descripcion"] in avisos[0][1] and "filtrar" in avisos[0][1]
     funcion_id = avisos[0][2][0][0].split(":")[-1]
     assert negocio.leer(NUMERO)["funciones"][funcion_id]["estado"] == "propuesta"
 

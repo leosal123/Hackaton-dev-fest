@@ -54,4 +54,5 @@ Las listas usan cache hint `private`. `tools/list` usa `funciones_rev` como `ttl
 
 - El prototipo usa un bearer por tienda, no OAuth 2.1.
 - `server/discover` anuncia `2026-07-28` y `serverInfo` GemMype. El cliente en memoria del SDK no pasa por el HTTP, así que el 401 se prueba contra la app montada.
-- La prueba con Cloudflare Tunnel, MCP Inspector y `claude mcp add` no se ejecutó en este entorno. El procedimiento está en [tunel-local.md](tunel-local.md).
+- La descripción de una función custom llega al cliente MCP solo después de que el dueño aprueba el texto completo y la lista de pasos. Hasta entonces no aparece en `tools/list`.
+- La prueba por Cloudflare Tunnel, MCP Inspector y `claude mcp add` está en [tunel-local.md](tunel-local.md). `proponer_funcion` necesita `GEMINI_API_KEY`; sin esa clave el túnel responde que no pudo armar la función y no guarda nada.

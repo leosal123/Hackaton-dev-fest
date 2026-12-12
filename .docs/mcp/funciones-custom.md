@@ -43,7 +43,7 @@ Como máximo 20 funciones no archivadas y 10 propuestas por día. `/reiniciar` b
 
 1. El cliente llama a `proponer_funcion(descripcion)`.
 2. El constructor (puerto `usar_constructor`; por defecto Gemini) devuelve JSON. Si no es una spec válida, el dueño ve «No pude armar una función válida» y no se guarda nada.
-3. Si es válida, queda en `propuesta` y WhatsApp manda botones `fn:ok:<8 hex>` y `fn:no:<8 hex>`. No usa el hueco `pendiente` de las boletas.
+3. Si es válida, queda en `propuesta` y WhatsApp manda el texto completo, los nombres de los pasos y los botones `fn:ok:<8 hex>` y `fn:no:<8 hex>`. No usa el hueco `pendiente` de las boletas. La descripción no se ejecuta: el dueño la ve antes de que pase a ser la descripción de la tool.
 4. Aprobar la pasa a `activa` y sube `funciones_rev`. Rechazar la archiva.
 
 El panel puede llamar al mismo servicio `resolver_aprobacion`. La pantalla de aprobación del panel es de la fase B4.
