@@ -1,0 +1,61 @@
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--e-2);
+  min-height: var(--tactil);
+  padding: 0 var(--e-4);
+  border: 1.5px solid transparent;
+  border-radius: var(--r-m);
+  font-size: var(--t-base);
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+  transition:
+    background-color var(--dur-2) var(--ease-salida),
+    transform var(--dur-1) var(--ease-salida);
+}
+
+.boton:active {
+  transform: scale(0.98);
+}
+
+.boton[data-variante="primario"] {
+  background: var(--marca);
+  color: var(--marca-sobre);
+}
+
+.boton[data-variante="secundario"] {
+  border-color: var(--borde);
+  background: var(--superficie);
+  color: var(--texto);
+}
+
+.boton[data-variante="fantasma"] {
+  background: transparent;
+  color: var(--marca);
+}
+
+.boton[data-variante="secundario"]:hover {
+  background: var(--hundido);
+}
+
+.boton[data-variante="fantasma"]:hover {
+  background: var(--marca-fondo);
+}
+
+.boton[data-variante="primario"]:hover {
+  filter: brightness(1.08);
+}
+
+.boton:disabled,
+.boton[aria-busy="true"] {
+  cursor: progress;
+  opacity: 0.6;
+}
+
+@media (forced-colors: active) {
+  .boton {
+    border-color: ButtonText;
+  }
+}

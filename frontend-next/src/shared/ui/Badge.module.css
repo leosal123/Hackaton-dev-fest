@@ -1,0 +1,15 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-1);
+  min-height: 1.75rem;
+  padding: 0 var(--e-2);
+  border: 1.5px solid var(--tono-tinta, var(--linea));
+  border-radius: var(--r-s);
+  background: var(--tono-fondo, var(--hundido));
+  color: var(--tono-tinta, var(--texto-suave));
+  font-size: var(--t-xs);
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}

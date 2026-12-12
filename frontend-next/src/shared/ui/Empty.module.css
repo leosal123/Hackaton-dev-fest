@@ -1,0 +1,25 @@
+.vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--e-3);
+  padding: var(--e-7) var(--e-4);
+  border: 1.5px dashed var(--borde);
+  border-radius: var(--r-m);
+  text-align: center;
+}
+
+.vacio p {
+  color: var(--texto-suave);
+}
+
+.icono {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 1.5px solid var(--tono-tinta, var(--borde));
+  border-radius: var(--r-m);
+  background: var(--tono-fondo, var(--hundido));
+  color: var(--tono-tinta, var(--texto-suave));
+}

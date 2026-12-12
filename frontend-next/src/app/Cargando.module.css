@@ -1,0 +1,26 @@
+.pantalla {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--e-3);
+  min-height: 100dvh;
+  color: var(--texto-suave);
+  font-weight: 600;
+}
+
+.marca {
+  display: grid;
+  animation: latido 1.2s var(--ease-salida) infinite alternate;
+}
+
+@keyframes latido {
+  from {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marca {
+    animation: none;
+  }
+}

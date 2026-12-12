@@ -1,0 +1,14 @@
+.selector {
+  display: grid;
+  place-items: center;
+  width: var(--tactil);
+  height: var(--tactil);
+  border: 1.5px solid var(--borde);
+  border-radius: var(--r-m);
+  background: var(--superficie);
+  color: var(--texto);
+}
+
+.selector:hover {
+  background: var(--hundido);
+}
