@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+msg_file="${1:-}"
+if [ -z "$msg_file" ] || [ ! -f "$msg_file" ]; then
+  exit 0
+fi
+
+for val in "${GIT_AUTHOR_NAME:-}" "${GIT_AUTHOR_EMAIL:-}" "${GIT_COMMITTER_NAME:-}" "${GIT_COMMITTER_EMAIL:-}"; do
+  if printf '%s' "$val" | grep -qiE 'claude|anthropic'; then
+    echo "error: commit blocked — Claude/Anthropic cannot be set as commit author or committer." >&2
+    exit 1
+  fi
+done
+
+if grep -qiE '^[[:space:]]*(co-authored-by|signed-off-by|generated-by|authored-by)[[:space:]]*:.*(claude|anthropic|noreply@anthropic\.com)' "$msg_file"; then
+  echo "error: commit blocked — AI contributor attribution trailers (Claude/Anthropic) are forbidden in this repository." >&2
+  exit 1
+fi
