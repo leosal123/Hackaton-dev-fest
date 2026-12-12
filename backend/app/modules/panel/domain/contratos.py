@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StringConstraints, field_validator
 
 ClaveIdempotencia = Annotated[str, StringConstraints(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
+LIMITE_HISTORIAL = 80
 
 
 class PerfilVista(BaseModel):
@@ -65,10 +66,21 @@ class Traza(BaseModel):
     transcripcion: str
     llamadas: list[LlamadaTraza]
     descartadas: list[str]
+    operaciones_guardadas: int | None = None
 
 
 class PanelVacio(BaseModel):
     vacio: Literal[True]
+
+
+class Kpis(BaseModel):
+    ventas: float
+    credito: float
+    gastos: float
+    margen: float
+    por_cobrar: float
+    movimientos: int = Field(description="Cantidad de movimientos de hoy incluidos en los totales.")
+    parcial: bool = Field(description="El historial heredado de hoy pudo haber perdido movimientos antes del acumulado diario.")
 
 
 class PanelTienda(BaseModel):
@@ -80,7 +92,8 @@ class PanelTienda(BaseModel):
     telefono: str
     inventario: dict[str, Producto]
     fiados: dict[str, float]
-    movimientos: list[Movimiento]
+    movimientos: list[Movimiento] = Field(max_length=LIMITE_HISTORIAL, description="Ventana de movimientos recientes para historial y CSV.")
+    kpis: Kpis
     alertas: list[Alerta]
     chat: list[MensajeChat]
     traza: list[Traza]
@@ -88,13 +101,6 @@ class PanelTienda(BaseModel):
 
 
 PanelRespuesta = Annotated[PanelVacio | PanelTienda, Field(discriminator="vacio")]
-
-
-class Kpis(BaseModel):
-    ventas: float
-    gastos: float
-    margen: float
-    por_cobrar: float
 
 
 class FichaTienda(BaseModel):
@@ -117,6 +123,7 @@ class TotalesTiendas(BaseModel):
     tiendas: int
     simuladas: int
     ventas_hoy: float
+    ventas_hoy_parciales: bool
     movimientos: int
 
 

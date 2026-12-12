@@ -8,12 +8,13 @@
   display: flex;
   gap: var(--e-1);
   overflow-x: auto;
-  box-shadow: inset 0 -1.5px 0 var(--linea);
+  border-bottom: 1.5px solid var(--linea);
   scrollbar-width: none;
 }
 
 .tab {
   flex: 1 0 auto;
+  margin-bottom: -1.5px;
   min-height: var(--tactil);
   padding: 0 var(--e-4);
   border: 0;
@@ -22,11 +23,17 @@
   color: var(--texto-suave);
   font-weight: 600;
   white-space: nowrap;
-  transition: color var(--dur-2) var(--ease-salida);
+  transition:
+    color var(--dur-2) var(--ease-salida),
+    border-bottom-color var(--dur-2) var(--ease-salida);
 }
 
 .tab:hover {
   color: var(--texto);
+}
+
+.tab:active {
+  background: var(--hundido);
 }
 
 .tab[aria-selected="true"] {

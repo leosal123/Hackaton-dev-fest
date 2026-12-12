@@ -1,0 +1,344 @@
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-3) var(--e-4);
+}
+
+.cabeceraTexto {
+  display: flex;
+  flex: 1 1 14rem;
+  flex-direction: column;
+  gap: var(--e-2);
+  min-inline-size: 0;
+}
+
+.cabeceraTexto h1 {
+  overflow-wrap: anywhere;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+}
+
+.enlaces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--e-4);
+}
+
+.enlaces a,
+.enlaceBloque {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tactil);
+}
+
+.tablero {
+  display: grid;
+  gap: var(--e-5);
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.colChat,
+.colAgentes,
+.colResumen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+  min-inline-size: 0;
+}
+
+.pestana {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+}
+
+.bloque {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-3);
+}
+
+.bloqueCabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e-2) var(--e-3);
+}
+
+.bloqueAcciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2);
+}
+
+.vacioBloque {
+  padding: var(--e-4);
+  border: 1.5px dashed var(--borde);
+  border-radius: var(--r-m);
+  color: var(--texto-suave);
+}
+
+.panelDueno {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+}
+
+.kpis {
+  display: grid;
+  gap: var(--e-3);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.kpis > * {
+  padding: var(--e-3);
+  border: 1.5px solid var(--tono-tinta, var(--linea));
+  border-radius: var(--r-m);
+  background: var(--tono-fondo, var(--superficie));
+}
+
+.estadoCopia {
+  display: block;
+  min-height: 1.5em;
+  color: var(--texto-suave);
+  font-size: var(--t-sm);
+}
+
+.stockCelda {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(3rem, 1fr);
+  align-items: center;
+  gap: var(--e-1) var(--e-2);
+  min-inline-size: 6.5rem;
+}
+
+.stockCelda > :nth-child(3) {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.cifra {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-weight: 700;
+}
+
+.barras {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.barra {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--e-1) var(--e-2);
+  align-items: center;
+  font-size: var(--t-sm);
+}
+
+.barra > :nth-child(2) {
+  grid-row: 2;
+  grid-column: 1 / -1;
+}
+
+.barra > :nth-child(3) {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.alertas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat {
+  display: flex;
+  flex-direction: column;
+  height: min(32rem, 72dvh);
+  overflow: hidden;
+  border: 1.5px solid var(--borde);
+  border-radius: var(--r-l);
+  background: var(--superficie);
+}
+
+.chatCabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  padding: var(--e-3) var(--e-4);
+  border-bottom: 1.5px solid var(--borde);
+  background: var(--marca-fondo);
+}
+
+.chatCabecera h2 {
+  font-family: var(--fuente-texto);
+  font-size: var(--t-base);
+  font-weight: 700;
+}
+
+.chatEstado {
+  color: var(--texto-suave);
+  font-size: var(--t-xs);
+  font-weight: 700;
+}
+
+.chatEstado[data-en-linea]::before {
+  content: "";
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: var(--e-1);
+  border-radius: 50%;
+  background: var(--ganancia-tinta);
+}
+
+.mensajes,
+.chatVacio {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: var(--e-3);
+  background: var(--hundido);
+}
+
+.mensajes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.chatVacio {
+  color: var(--texto-suave);
+}
+
+.mensaje {
+  max-width: 85%;
+  padding: var(--e-2) var(--e-3);
+  border-radius: var(--r-m);
+  background: var(--superficie);
+  white-space: pre-wrap;
+}
+
+.mensaje[data-rol="bot"] {
+  align-self: flex-start;
+  border-bottom-left-radius: var(--r-s);
+}
+
+.mensaje[data-rol="dueno"] {
+  align-self: flex-end;
+  border-bottom-right-radius: var(--r-s);
+  background: var(--marca-fondo);
+}
+
+.mensaje [data-boton] {
+  display: inline-block;
+  margin: 2px;
+  padding: 0 var(--e-2);
+  border: 1.5px solid var(--borde);
+  border-radius: var(--r-s);
+  font-size: var(--t-sm);
+}
+
+.hora {
+  display: block;
+  color: var(--texto-suave);
+  font-size: var(--t-xs);
+}
+
+.chatPie {
+  padding: var(--e-3) var(--e-4);
+  border-top: 1.5px solid var(--borde);
+  color: var(--texto-suave);
+  font-size: var(--t-sm);
+}
+
+.pasosPrueba {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+  margin: 0;
+  padding-left: var(--e-5);
+}
+
+@media (min-width: 36rem) {
+  .kpis {
+    gap: var(--e-4);
+  }
+
+  .barra {
+    grid-template-columns: 7rem minmax(2rem, 1fr) auto;
+    gap: var(--e-2);
+  }
+
+  .barra > :nth-child(2),
+  .barra > :nth-child(3) {
+    grid-row: auto;
+    grid-column: auto;
+  }
+
+  .barra > :first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 48rem) {
+  .tablero {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    grid-template-areas:
+      "chat resumen"
+      "agentes resumen";
+  }
+
+  .colChat {
+    grid-area: chat;
+  }
+
+  .colAgentes {
+    grid-area: agentes;
+  }
+
+  .colResumen {
+    grid-area: resumen;
+  }
+}
+
+@media (min-width: 80rem) {
+  .tablero {
+    grid-template-columns: minmax(0, 16rem) minmax(0, 0.8fr) minmax(0, 1.6fr);
+    grid-template-areas: "chat agentes resumen";
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tablero > :is(.colChat, .colAgentes, .colResumen) {
+    animation: mostrarColumna 370ms cubic-bezier(.2,.7,.3,1) both;
+  }
+
+  .tablero > .colAgentes { animation-delay: 65ms; }
+  .tablero > .colResumen { animation-delay: 125ms; }
+  .pestana { animation: mostrarColumna 240ms ease-out both; }
+}
+
+@keyframes mostrarColumna {
+  from { opacity: .8; translate: 0 7px; }
+  to { opacity: 1; translate: 0 0; }
+}

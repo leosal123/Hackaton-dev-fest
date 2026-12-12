@@ -1,0 +1,137 @@
+.pagina {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-7);
+  max-width: 80rem;
+}
+
+.encabezado {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-3);
+}
+
+.bajada {
+  color: var(--texto-suave);
+  font-size: var(--t-lg);
+}
+
+.seccion {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-4);
+}
+
+.intro {
+  color: var(--texto-suave);
+}
+
+.rejilla {
+  display: grid;
+  gap: var(--e-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.pasos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-3);
+  margin: 0;
+  padding-left: var(--e-5);
+}
+
+.comandos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-3);
+  margin: 0;
+}
+
+.comandos dd {
+  margin: 0;
+}
+
+.comandos code,
+.verificaciones code {
+  padding: 0 var(--e-1);
+  border: 1.5px solid var(--linea);
+  border-radius: var(--r-s);
+  background: var(--hundido);
+  font-weight: 700;
+}
+
+.verificaciones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.verificaciones li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--e-2);
+}
+
+.verificaciones svg {
+  flex: none;
+  margin-top: 0.2rem;
+  color: var(--ganancia-tinta);
+}
+
+.seguridad {
+  display: grid;
+  gap: var(--e-4);
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.seguridad > li {
+  display: flex;
+  flex-direction: column;
+}
+
+.seguridad > li:not([data-con-rol]) {
+  padding-top: 1.75rem;
+}
+
+.seguridad > li > * {
+  flex: 1;
+}
+
+.cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--e-3);
+  padding: var(--e-5);
+  border: 1.5px solid var(--borde);
+  border-radius: var(--r-m);
+  background: var(--hundido);
+}
+
+.botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-3);
+}
+
+@media (min-width: 48rem) {
+  .seguridad {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 64rem) {
+  .rejilla {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .seguridad {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

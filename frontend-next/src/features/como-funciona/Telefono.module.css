@@ -1,0 +1,237 @@
+.telefono {
+  --tel-verde: #123f36;
+  --tel-crema: #fff4da;
+  --tel-tinta: #14231e;
+  --tel-suave: #46564f;
+  --tel-saliente: #cfe9dc;
+  --tel-entrante: #fff;
+  --tel-linea: #b9ad8f;
+
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 20rem);
+  min-height: 30rem;
+  margin-inline: auto;
+  border: 0.625rem solid var(--tel-verde);
+  border-radius: calc(var(--r-l) * 2.5);
+  outline: 1.5px solid var(--borde);
+  background: var(--tel-crema);
+  color: var(--tel-tinta);
+  overflow: hidden;
+}
+
+.cabecera {
+  display: flex;
+  align-items: center;
+  gap: var(--e-3);
+  padding: var(--e-3);
+  background: var(--tel-verde);
+  color: var(--tel-crema);
+}
+
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--r-m);
+  background: var(--tel-crema);
+  color: var(--tel-verde);
+}
+
+.nombre {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--t-xs);
+  line-height: 1.25;
+}
+
+.nombre strong {
+  font-size: var(--t-base);
+}
+
+.chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--e-2);
+  margin: 0;
+  padding: var(--e-3);
+  list-style: none;
+}
+
+.burbuja {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-1);
+  max-width: 88%;
+  padding: var(--e-2) var(--e-3);
+  border-radius: var(--r-m);
+  font-size: var(--t-sm);
+  line-height: 1.4;
+}
+
+.burbuja[data-lado="dueno"] {
+  align-self: flex-end;
+  border-top-right-radius: 0;
+  background: var(--tel-saliente);
+}
+
+.burbuja[data-lado="bot"] {
+  align-self: flex-start;
+  border-top-left-radius: 0;
+  background: var(--tel-entrante);
+}
+
+.burbuja p {
+  max-width: none;
+}
+
+.respuesta {
+  white-space: pre-line;
+}
+
+.respuesta strong {
+  font-weight: 700;
+}
+
+.hora {
+  align-self: flex-end;
+  color: var(--tel-suave);
+  font-size: var(--t-xs);
+}
+
+.botones {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.botones li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tactil);
+  padding: 0 var(--e-3);
+  border: 1.5px solid var(--tel-verde);
+  border-radius: var(--r-s);
+  color: var(--tel-verde);
+  font-weight: 700;
+  text-align: center;
+}
+
+.voz {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  min-height: 2.5rem;
+}
+
+.play {
+  flex: none;
+  width: 0;
+  height: 0;
+  border-top: 0.5rem solid transparent;
+  border-bottom: 0.5rem solid transparent;
+  border-left: 0.8rem solid var(--tel-verde);
+}
+
+.onda {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 2px;
+  height: 1.5rem;
+}
+
+.barra {
+  flex: 1;
+  min-width: 2px;
+  border-radius: 1px;
+  background: var(--tel-verde);
+}
+
+.barra:nth-child(4n + 1) {
+  height: 0.5rem;
+}
+
+.barra:nth-child(4n + 2) {
+  height: 1.25rem;
+}
+
+.barra:nth-child(4n + 3) {
+  height: 0.8rem;
+}
+
+.barra:nth-child(4n) {
+  height: 1.5rem;
+}
+
+.duracion {
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.boleta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+  width: 9rem;
+  padding: var(--e-3);
+  border: 1.5px solid var(--tel-linea);
+  background: var(--tel-entrante);
+}
+
+.lineaBoleta {
+  height: 0.375rem;
+  border-radius: 1px;
+  background: var(--tel-suave);
+}
+
+.lineaBoleta:nth-child(3n + 1) {
+  width: 100%;
+}
+
+.lineaBoleta:nth-child(3n + 2) {
+  width: 70%;
+}
+
+.lineaBoleta:nth-child(3n) {
+  width: 85%;
+}
+
+.pie {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  min-height: var(--tactil);
+  margin: 0;
+  padding: var(--e-2) var(--e-3);
+  border-top: 1.5px solid var(--tel-linea);
+  max-width: none;
+  font-size: var(--t-xs);
+  font-weight: 600;
+}
+
+.solo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (forced-colors: active) {
+  .telefono {
+    border-color: CanvasText;
+  }
+}

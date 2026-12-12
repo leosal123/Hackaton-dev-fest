@@ -9,19 +9,24 @@
     color-scheme: light;
   }
 
-  --fondo: light-dark(oklch(0.965 0.008 95), oklch(0.19 0.012 165));
-  --superficie: light-dark(oklch(0.995 0.004 95), oklch(0.24 0.014 165));
-  --hundido: light-dark(oklch(0.935 0.012 95), oklch(0.285 0.016 165));
-  --linea: light-dark(oklch(0.87 0.012 95), oklch(0.34 0.016 165));
-  --borde: light-dark(oklch(0.58 0.025 100), oklch(0.62 0.025 160));
+  --fondo: light-dark(oklch(0.978 0.017 86), oklch(0.19 0.012 165));
+  --superficie: light-dark(oklch(0.994 0.004 90), oklch(0.24 0.014 165));
+  --hundido: light-dark(oklch(0.955 0.035 86), oklch(0.285 0.016 165));
+  --linea: light-dark(oklch(0.885 0.035 84), oklch(0.34 0.016 165));
+  --borde: light-dark(oklch(0.56 0.04 120), oklch(0.62 0.025 160));
 
-  --texto: light-dark(oklch(0.22 0.02 160), oklch(0.95 0.01 95));
-  --texto-suave: light-dark(oklch(0.44 0.025 150), oklch(0.78 0.02 160));
+  --texto: light-dark(oklch(0.27 0.045 176), oklch(0.95 0.01 95));
+  --texto-suave: light-dark(oklch(0.43 0.04 165), oklch(0.78 0.02 160));
 
-  --marca: light-dark(oklch(0.45 0.095 165), oklch(0.8 0.17 158));
-  --marca-sobre: light-dark(oklch(0.99 0.005 95), oklch(0.2 0.04 165));
-  --marca-fondo: light-dark(oklch(0.93 0.04 165), oklch(0.3 0.06 160));
+  --marca: light-dark(oklch(0.41 0.08 168), oklch(0.8 0.16 162));
+  --marca-sobre: light-dark(oklch(0.975 0.022 88), oklch(0.2 0.04 165));
+  --marca-fondo: light-dark(oklch(0.93 0.052 162), oklch(0.3 0.06 160));
   --foco: light-dark(oklch(0.5 0.17 262), oklch(0.8 0.1 262));
+
+  --menta: light-dark(oklch(0.955 0.04 160), oklch(0.225 0.03 165));
+  --gema: light-dark(oklch(0.72 0.15 163), oklch(0.8 0.16 162));
+
+  --logo-fondo: light-dark(oklch(0.994 0.004 90), oklch(0.93 0.045 165));
 
   --stock-tinta: light-dark(oklch(0.45 0.17 30), oklch(0.8 0.114 30));
   --stock-fondo: light-dark(oklch(0.94 0.029 30), oklch(0.32 0.07 30));
@@ -38,6 +43,10 @@
   --validador-fondo: light-dark(oklch(0.94 0.035 350), oklch(0.32 0.08 350));
   --persistencia-tinta: light-dark(oklch(0.36 0.07 55), oklch(0.74 0.06 65));
   --persistencia-fondo: light-dark(oklch(0.87 0.04 65), oklch(0.31 0.025 60));
+
+  --acento: oklch(0.84 0.125 72);
+  --acento-sobre: oklch(0.3 0.055 172);
+  --acento-fondo: light-dark(oklch(0.95 0.045 82), oklch(0.3 0.05 78));
 
   --neutro-tinta: var(--texto-suave);
   --neutro-fondo: var(--hundido);

@@ -545,6 +545,10 @@
       },
       "Kpis": {
         "properties": {
+          "credito": {
+            "title": "Credito",
+            "type": "number"
+          },
           "gastos": {
             "title": "Gastos",
             "type": "number"
@@ -552,6 +556,16 @@
           "margen": {
             "title": "Margen",
             "type": "number"
+          },
+          "movimientos": {
+            "description": "Cantidad de movimientos de hoy incluidos en los totales.",
+            "title": "Movimientos",
+            "type": "integer"
+          },
+          "parcial": {
+            "description": "El historial heredado de hoy pudo haber perdido movimientos antes del acumulado diario.",
+            "title": "Parcial",
+            "type": "boolean"
           },
           "por_cobrar": {
             "title": "Por Cobrar",
@@ -564,9 +578,12 @@
         },
         "required": [
           "ventas",
+          "credito",
           "gastos",
           "margen",
-          "por_cobrar"
+          "por_cobrar",
+          "movimientos",
+          "parcial"
         ],
         "title": "Kpis",
         "type": "object"
@@ -865,6 +882,9 @@
             "title": "Inventario",
             "type": "object"
           },
+          "kpis": {
+            "$ref": "#/components/schemas/Kpis"
+          },
           "modo": {
             "enum": [
               "dueno",
@@ -874,9 +894,11 @@
             "type": "string"
           },
           "movimientos": {
+            "description": "Ventana de movimientos recientes para historial y CSV.",
             "items": {
               "$ref": "#/components/schemas/Movimiento"
             },
+            "maxItems": 80,
             "title": "Movimientos",
             "type": "array"
           },
@@ -914,6 +936,7 @@
           "inventario",
           "fiados",
           "movimientos",
+          "kpis",
           "alertas",
           "chat",
           "traza",
@@ -1383,12 +1406,17 @@
           "ventas_hoy": {
             "title": "Ventas Hoy",
             "type": "number"
+          },
+          "ventas_hoy_parciales": {
+            "title": "Ventas Hoy Parciales",
+            "type": "boolean"
           }
         },
         "required": [
           "tiendas",
           "simuladas",
           "ventas_hoy",
+          "ventas_hoy_parciales",
           "movimientos"
         ],
         "title": "TotalesTiendas",
@@ -1425,6 +1453,17 @@
           "ms": {
             "title": "Ms",
             "type": "integer"
+          },
+          "operaciones_guardadas": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operaciones Guardadas"
           },
           "origen": {
             "title": "Origen",

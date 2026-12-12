@@ -65,12 +65,12 @@ def _validar_esquema(esquema: Any) -> str | None:
     if not isinstance(propiedades, dict) or len(propiedades) > MAX_PROPIEDADES:
         return "input_schema tiene propiedades de más"
     for clave, definicion in propiedades.items():
-        if not _NOMBRE.match(str(clave)) or not isinstance(definicion, dict) or set(definicion) != {"type"}:
+        if not isinstance(clave, str) or not _NOMBRE.fullmatch(clave) or not isinstance(definicion, dict) or set(definicion) != {"type"}:
             return "propiedad de entrada inválida"
         if definicion.get("type") not in ("string", "number", "integer"):
             return "tipo de entrada inválido"
     requeridas = esquema.get("required", [])
-    if not isinstance(requeridas, list) or any(r not in propiedades for r in requeridas):
+    if not isinstance(requeridas, list) or any(not isinstance(r, str) or r not in propiedades for r in requeridas) or len(set(requeridas)) != len(requeridas):
         return "required inválido"
     return None
 
@@ -101,8 +101,10 @@ def _validar_args(primitiva: str, args: dict[str, Any], propiedades: set[str]) -
     }[primitiva]
     if set(args) - permitidas or (primitiva != "contar" and set(args) <= {"fuente"}):
         return "argumentos del paso inválidos"
-    if primitiva in ("filtrar", "ordenar", "agrupar", "sumar") and args.get("campo") not in CAMPOS:
-        return "campo no permitido"
+    if primitiva in ("filtrar", "ordenar", "agrupar", "sumar"):
+        campo = args.get("campo")
+        if not isinstance(campo, str) or campo not in CAMPOS:
+            return "campo no permitido"
     if primitiva == "filtrar":
         if args.get("op") not in OPERADORES or not _valor_ok(args.get("valor"), propiedades):
             return "filtro inválido"
@@ -112,14 +114,14 @@ def _validar_args(primitiva: str, args: dict[str, Any], propiedades: set[str]) -
         return "top_n inválido"
     if primitiva == "proyectar":
         campos = args.get("campos")
-        if not isinstance(campos, list) or not 1 <= len(campos) <= 8 or any(c not in CAMPOS for c in campos):
+        if not isinstance(campos, list) or not 1 <= len(campos) <= 8 or any(not isinstance(c, str) or c not in CAMPOS for c in campos):
             return "proyección inválida"
     return None
 
 
 def _valor_ok(valor: Any, propiedades: set[str]) -> bool:
     if isinstance(valor, dict):
-        return set(valor) == {"$"} and valor["$"] in propiedades
+        return set(valor) == {"$"} and isinstance(valor["$"], str) and valor["$"] in propiedades
     if isinstance(valor, bool):
         return False
     if isinstance(valor, (int, float)):
@@ -129,5 +131,5 @@ def _valor_ok(valor: Any, propiedades: set[str]) -> bool:
 
 def _tope_ok(n: Any, propiedades: set[str]) -> bool:
     if isinstance(n, dict):
-        return set(n) == {"$"} and n["$"] in propiedades
+        return set(n) == {"$"} and isinstance(n["$"], str) and n["$"] in propiedades
     return isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 50

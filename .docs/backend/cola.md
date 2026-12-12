@@ -12,7 +12,9 @@ El webhook verifica HMAC sobre el cuerpo crudo. Valida los mensajes y entrega ca
 
 ## Garantías y límites
 
-Cloud Tasks puede ejecutar tareas más de una vez y fuera de orden. El nombre evita crear duplicados durante la ventana de retención del proveedor; la deduplicación transaccional existente (`vistos`, últimas 200 entradas por tienda) protege la ejecución ante reentregas recientes. El código heredado marca el mensaje antes del procesamiento y captura errores del flujo: no ofrece exactly-once ni recuperación automática de un fallo ocurrido después de la admisión. No se promete reintento de operaciones parcialmente persistidas; una recuperación fiable requeriría un inbox durable con estados y una transacción comercial idempotente, fuera del alcance de este cambio. No registrar payloads, teléfonos o credenciales en logs de la cola. La latencia de Cloud Tasks real depende de la red; el objetivo de 300 ms se mide en local.
+Cloud Tasks puede entregar tareas más de una vez y fuera de orden. Para mensajes comerciales y sus confirmaciones, se registra la admisión y se consume la cuota una sola vez. Los movimientos, el estado pendiente de confirmación y la marca de mensaje completado se guardan en la misma transacción. Ante una excepción, el worker devuelve HTTP 503. Si el guardado ya fue confirmado, la siguiente entrega no vuelve a aplicar la operación. El envío de la respuesta de WhatsApp ocurre después del guardado y puede fallar de forma independiente.
+
+Se conservan las últimas 200 marcas de mensajes completados por tienda. Las admisiones interrumpidas pueden retomarse durante siete días. El modo inline conserva el aviso de error y permite recuperar una reentrega del mismo identificador. La latencia de Cloud Tasks real depende de la red.
 
 ## Pruebas
 

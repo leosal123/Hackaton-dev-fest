@@ -1,0 +1,13 @@
+.placa {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  padding: 0.125rem;
+  border-radius: var(--r-m);
+  background: var(--logo-fondo);
+  line-height: 0;
+}
+
+.placa svg {
+  display: block;
+}

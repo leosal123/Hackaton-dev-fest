@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -22,9 +23,16 @@ def _leer() -> dict[str, Any]:
 
 def _escribir(todo: dict[str, Any]) -> None:
     RUTA.parent.mkdir(parents=True, exist_ok=True)
-    tmp = RUTA.with_suffix(".tmp")
+    tmp = RUTA.with_name(f".{RUTA.name}.{os.getpid()}.{threading.get_ident()}.tmp")
     tmp.write_text(json.dumps(todo, ensure_ascii=False), encoding="utf-8")
-    os.replace(tmp, RUTA)
+    for intento in range(6):
+        try:
+            os.replace(tmp, RUTA)
+            return
+        except PermissionError:
+            if intento == 5:
+                raise
+            time.sleep(0.005 * (2**intento))
 
 
 class RepoJson(Repositorio):
@@ -32,14 +40,19 @@ class RepoJson(Repositorio):
         self._lock = threading.Lock()
 
     def leer(self, numero: str) -> dict[str, Any] | None:
-        est = _leer().get(numero)
+        # En Windows un lector abierto impide el reemplazo atómico del archivo.
+        with self._lock:
+            est = _leer().get(numero)
         return normalizar(est) if est else None
 
     def contar(self) -> int:
-        return len(_leer())
+        with self._lock:
+            return len(_leer())
 
     def listar(self, limite: int = 200) -> list[tuple[str, dict[str, Any]]]:
-        return [(k, normalizar(v)) for k, v in list(_leer().items())[:limite]]
+        with self._lock:
+            todo = _leer()
+        return [(k, normalizar(v)) for k, v in list(todo.items())[:limite]]
 
     def transaccion(self, numero: str, fn: Callable[[dict[str, Any]], Any]) -> tuple[Any, bool]:
         with self._lock:

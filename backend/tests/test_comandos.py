@@ -49,11 +49,16 @@ def test_abono_igual_a_la_deuda_salda_al_cliente(cliente_app, cabecera_dueno):
     assert r.status_code == 200 and "Carlos" not in r.json()["fiados"]
 
 
-def test_abono_mayor_a_la_deuda_deja_el_saldo_en_cero_como_aplicar_ops(cliente_app, cabecera_dueno):
+def test_abono_mayor_al_saldo_vigente_no_genera_movimiento(cliente_app, cabecera_dueno):
     deuda = negocio.leer(NUMERO)["fiados"]["Carlos"]
-    r = cliente_app.post(URL, json=abono(monto=deuda + 50), headers=cabecera_dueno)
-    assert r.status_code == 200 and "Carlos" not in r.json()["fiados"]
-    assert r.json()["movimientos"][0]["monto"] == deuda + 50
+    assert cliente_app.post(URL, json=abono(monto=4, clave="pago-previo"), headers=cabecera_dueno).status_code == 200
+    antes = negocio.leer(NUMERO)
+    r = cliente_app.post(URL, json=abono(monto=deuda), headers=cabecera_dueno)
+    assert r.status_code == 422
+    assert "saldo vigente" in r.json()["detail"]
+    despues = negocio.leer(NUMERO)
+    assert despues["fiados"] == antes["fiados"]
+    assert despues["movimientos"] == antes["movimientos"]
 
 
 def test_clave_repetida_da_409_y_no_aplica_dos_veces(cliente_app, cabecera_dueno):
@@ -92,7 +97,7 @@ def test_la_huella_es_estable_para_el_mismo_cuerpo_y_distinta_para_otro():
 def test_un_comando_sin_efecto_falla_antes_de_consumir_la_clave(cliente_app, cabecera_dueno, monkeypatch):
     antes = negocio.leer(NUMERO)
     with monkeypatch.context() as parche:
-        parche.setattr(negocio, "aplicar_ops", lambda est, ops, origen: ([], []))
+        parche.setattr(negocio, "aplicar_ops", lambda est, ops, origen, *, rechazadas=None: ([], []))
         assert cliente_app.post(URL, json=stock(valor=3), headers=cabecera_dueno).status_code == 422
     assert negocio.leer(NUMERO) == antes
     assert cliente_app.post(URL, json=stock(valor=3), headers=cabecera_dueno).status_code == 200

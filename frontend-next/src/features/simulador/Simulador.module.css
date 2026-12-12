@@ -1,0 +1,75 @@
+.pie {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+  padding: var(--e-3);
+  border-top: 1.5px solid var(--borde);
+  background: var(--superficie);
+}
+
+.ejemplos {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--e-2);
+  margin: 0;
+  padding: 0 0 var(--e-1);
+  overflow-x: auto;
+  border: 0;
+  scrollbar-width: thin;
+}
+
+.chip {
+  flex: none;
+  min-height: var(--tactil);
+  padding: 0 var(--e-4);
+  border: 1.5px solid var(--marca);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--marca);
+  font-size: var(--t-sm);
+  font-weight: 700;
+  transition:
+    background-color var(--dur-1) var(--ease-salida),
+    transform var(--dur-1) var(--ease-salida);
+}
+
+.chip:hover:not(:disabled) {
+  background: var(--marca-fondo);
+}
+
+.chip:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.chip:disabled {
+  border-color: var(--borde);
+  color: var(--texto-suave);
+}
+
+.caja {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+}
+
+.campo {
+  display: flex;
+  min-inline-size: 0;
+}
+
+.campo textarea {
+  flex: 1;
+  min-height: var(--tactil);
+  padding: var(--e-2) var(--e-3);
+  border: 1.5px solid var(--borde);
+  border-radius: var(--r-m);
+  background: var(--superficie);
+  font-size: var(--t-base);
+  resize: none;
+}
+
+.botones {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--e-2);
+}

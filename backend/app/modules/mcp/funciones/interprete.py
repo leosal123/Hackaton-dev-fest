@@ -1,13 +1,14 @@
-"""Ejecuta un plan ya validado sobre una proyección. El reloj se mira entre pasos."""
+"""Valida y ejecuta un plan sobre una sola fuente de datos proyectados."""
 
 from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from math import isfinite
 from typing import Any
 
 from app.modules.mcp.funciones.primitivas import OPERACIONES, EjecucionRechazada
-from app.modules.mcp.funciones.spec import FUENTES, validar_spec
+from app.modules.mcp.funciones.spec import validar_spec
 
 MAX_FILAS = 500
 MAX_MS = 1000
@@ -15,7 +16,7 @@ MAX_MS = 1000
 
 def ejecutar(
     spec: dict[str, Any],
-    datos: dict[str, list[dict[str, Any]]],
+    cargar_fuente: Callable[[str], list[dict[str, Any]]],
     argumentos: dict[str, Any] | None = None,
     ahora: Callable[[], float] = time.monotonic,
 ) -> list[dict[str, Any]]:
@@ -24,24 +25,22 @@ def ejecutar(
         raise EjecucionRechazada(error)
     argumentos = argumentos or {}
     _exigir_argumentos(spec["input_schema"], argumentos)
-    if set(datos) != set(FUENTES) or any(not isinstance(filas, list) for filas in datos.values()):
-        raise EjecucionRechazada("proyección inválida")
     inicio = ahora()
-    filas: list[dict[str, Any]] = []
+    filas = cargar_fuente(spec["plan"][0]["args"]["fuente"])
+    if len(filas) > MAX_FILAS:
+        raise EjecucionRechazada("límite de filas excedido")
     for paso in spec["plan"]:
         if (ahora() - inicio) * 1000 > MAX_MS:
             raise EjecucionRechazada("tiempo excedido")
         args = _sustituir(paso["args"], argumentos)
-        if "fuente" in args:
-            filas = [dict(fila) for fila in datos[args["fuente"]]]
-        if len(filas) > MAX_FILAS:
-            raise EjecucionRechazada("límite de filas excedido")
         operacion = OPERACIONES.get(paso["primitiva"])
         if operacion is None:
             raise EjecucionRechazada("primitiva desconocida o de escritura")
         filas = operacion(filas, args)
         if len(filas) > MAX_FILAS:
             raise EjecucionRechazada("límite de filas excedido")
+    if (ahora() - inicio) * 1000 > MAX_MS:
+        raise EjecucionRechazada("tiempo excedido")
     return filas
 
 
@@ -60,6 +59,8 @@ def _exigir_argumentos(esquema: dict[str, Any], argumentos: dict[str, Any]) -> N
             raise EjecucionRechazada("argumento inválido")
         if tipo == "number" and (isinstance(valor, bool) or not isinstance(valor, (int, float))):
             raise EjecucionRechazada("argumento inválido")
+        if tipo in ("number", "integer") and (abs(valor) > 1_000_000 or not isfinite(valor)):
+            raise EjecucionRechazada("argumento fuera de rango")
 
 
 def _sustituir(args: dict[str, Any], argumentos: dict[str, Any]) -> dict[str, Any]:

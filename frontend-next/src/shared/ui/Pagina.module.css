@@ -1,0 +1,144 @@
+.pagina {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-5);
+  max-width: 80rem;
+}
+
+.encabezado {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--e-3);
+}
+
+.subtitulo {
+  color: var(--texto-suave);
+}
+
+.rejilla {
+  display: grid;
+  gap: var(--e-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+}
+
+.aviso {
+  display: flex;
+  align-items: center;
+  gap: var(--e-2);
+  padding: var(--e-3) var(--e-4);
+  border: 1.5px solid var(--tono-tinta, var(--linea));
+  border-radius: var(--r-m);
+  background: var(--tono-fondo, var(--hundido));
+  color: var(--tono-tinta, var(--texto));
+  font-weight: 600;
+}
+
+.tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabla th,
+.tabla td {
+  padding: var(--e-2) var(--e-2);
+  border-bottom: 1px solid var(--linea);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.tabla th {
+  color: var(--texto-suave);
+  font-size: var(--t-sm);
+}
+
+.tabla .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.desplazable {
+  position: relative;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-1);
+  font-weight: 600;
+}
+
+.campo input,
+.campo select,
+.campo textarea {
+  min-height: var(--tactil);
+  padding: var(--e-2) var(--e-3);
+  border: 1.5px solid var(--borde);
+  border-radius: var(--r-m);
+  background: var(--superficie);
+  font-size: var(--t-base);
+  font-weight: 400;
+}
+
+.accionPrincipal > * {
+  width: 100%;
+}
+
+.enlaceTactil {
+  display: inline-block;
+  margin-block: -0.6rem;
+  padding-block: 0.6rem;
+}
+
+.enlacesFila {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--e-4);
+}
+
+.enlaceBloque,
+.enlacesFila a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tactil);
+}
+
+@media (min-width: 36rem) {
+  .accionPrincipal > * {
+    width: auto;
+  }
+}
+
+.fila {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-2);
+}
+
+.suave {
+  color: var(--texto-suave);
+  font-size: var(--t-sm);
+}
+
+.lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pagina > header { animation: presentarVista 290ms cubic-bezier(.2,.7,.3,1) both; }
+}
+
+@keyframes presentarVista {
+  from { opacity: .8; translate: 0 5px; }
+  to { opacity: 1; translate: 0 0; }
+}
