@@ -3,7 +3,7 @@
 - **Actividad:** 1 de `docs/actividades.md`
 - **Rama:** `feat/react-frontend` (tarea nueva)
 - **Depende de:** Plan A, fase A2 (contrato API)
-- **Estado:** pendiente de aprobación
+- **Estado:** en progreso (B1 completada; B2 inconclusa en ronda 1; B3–B8 pendientes en `frontend-next/`)
 
 ## Contexto
 Hoy hay dos interfaces sin build:
@@ -53,17 +53,17 @@ frontend/
 
 ## Fases
 
-### B1. Scaffold (bloqueante)
+### B1. Scaffold (completada)
 - `bun create vite frontend-next --template react` (y luego reemplaza `frontend/`). Agregar `@vitejs/plugin-react` + `babel-plugin-react-compiler`, Vite con Rolldown, `oxlint` y los scripts `dev/build/preview/lint/test`.
 - Proxy de dev `/api` → `localhost:8080`.
 - **Commit:** `chore(frontend): scaffold React app with Bun, Vite and Oxlint`
 
-### B2. Dirección visual (bloqueante)
+### B2. Dirección visual (inconclusa — ronda 1 parcial)
 - Con `impeccable`: paleta nueva en OKLCH, partiendo de la identidad WhatsApp + Gemini pero sin copiar la actual. Tipografía, escala de espacios y radios, breakpoints mobile-first, modos claro y oscuro, `prefers-reduced-motion`.
 - **Resultado:** `frontend/DESIGN.md` + `src/shared/styles/tokens.css`. Se presenta al usuario para su visto bueno antes de B4.
 - **Commit:** `feat(frontend): add design tokens and DESIGN.md`
 
-### B3. Capa compartida (bloqueante)
+### B3. Capa compartida (pendiente)
 - **Cliente API:** generado o tipado desde `backend/openapi.json` (A2). Maneja 401 y 404 limpiando la credencial y la caché, y 429 con un aviso.
 - **Auth:** igual que hoy. El fragmento `#t=` o `#k=` se guarda en sessionStorage y se borra con `history.replaceState`.
 - **TanStack Query:**
@@ -73,7 +73,7 @@ frontend/
 - **SSE:** `fetch` streaming con headers de auth y reconexión con backoff.
 - **Commit:** `feat(frontend): add API client, auth and cached query layer`
 
-### B4, B5 y B6: en paralelo, cada una en su worktree
+### B4, B5 y B6: pendientes, en paralelo, cada una en su worktree
 
 **B4. Panel y tiendas**
 - Port de `Tienda`, `Dashboard`, `PorHora`, `Todas` y `Telefono` a componentes por feature.
@@ -92,13 +92,13 @@ frontend/
 - Conserva los escenarios, la cola offline con replay y la grabación de audio.
 - **Commit:** `feat(simulador): port simulator as backend client`
 
-### B7. PWA y despliegue (bloqueante)
+### B7. PWA y despliegue (pendiente)
 - `vite-plugin-pwa` (Workbox): precache desde el manifest del build y NetworkOnly para `/api/**`.
 - `firebase.json` con CSP, headers de seguridad y rewrite SPA. La API se llama directo al dominio de Cloud Run, con CORS en allowlist (Plan A6).
 - Eliminar los archivos legacy: `panel.html`, `panel.js`, `sw.js`, `vendor/` e `index.html` viejo.
 - **Commit:** `chore(frontend): add PWA and Firebase Hosting config`
 
-### B8. Verificación, code review y cierre (final)
+### B8. Verificación, code review y cierre (pendiente)
 - Playwright MCP: recorrer los flujos a 3 anchos, revisar la consola y la red, y probar la caché con la red lenta.
 - Lighthouse y axe.
 - Revisión `code-review-and-quality` y auditoría `impeccable` contra las 8 métricas.

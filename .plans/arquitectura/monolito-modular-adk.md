@@ -2,7 +2,7 @@
 
 - **Actividad:** 2 de `docs/actividades.md`
 - **Rama:** `feat/modular-monolith-adk` (tarea nueva)
-- **Estado:** pendiente de aprobación
+- **Estado:** en progreso (A1–A3 completadas en `main`; A4–A7 pendientes)
 
 ## Contexto
 Hoy el backend tiene 6 módulos planos en `backend/`:
@@ -60,24 +60,24 @@ backend/
 
 ## Fases
 
-### A1. Red de seguridad (bloqueante)
+### A1. Red de seguridad (completada)
 - Pasar `backend/tests/test_webhook.py` y `test_seguridad.py` a pytest, con fixtures para el store temporal y la app, sin cambiar ningún escenario.
 - Agregar `pyproject.toml` con ruff y pytest.
 - **Commit:** `test: migrate backend tests to pytest`
 
-### A2. Contrato API (bloqueante para los planes B y C)
+### A2. Contrato API (completada)
 - **OpenAPI:** dejar el actual tipado con modelos Pydantic de respuesta y exportarlo a `backend/openapi.json` con un script.
 - **Eventos SSE:** `ejecucion.inicio`, `ejecucion.paso` y `ejecucion.fin`, documentados en `.docs/backend/eventos.md`. El payload incluye `id`, `tienda`, `agente`, `modelo`, `ms`, `tokens`, `estado` y `resumen`.
 - **Comandos de escritura:** `POST /api/panel/comandos` con `{tipo: ajustar_stock|registrar_abono, datos, idempotency_key}`. Responde el estado nuevo o 409 si el comando está duplicado.
 - **Commit:** `feat(api): define panel commands and trace events contract`
 
-### A3. Reestructuración sin cambio de lógica (bloqueante)
+### A3. Reestructuración sin cambio de lógica (completada)
 - Mover `negocio.py` → `modules/negocio`, `acceso.py` → `modules/acceso`, `panel_api.py` → `modules/panel` y `whatsapp.py` → `modules/whatsapp`.
 - Agregar `config.py` (pydantic-settings) y los contratos de import-linter.
 - Los tests de A1 deben seguir en verde en cada commit.
 - **Commits:** uno por módulo movido, `refactor(<modulo>): move to modular layout`
 
-### A4 y A5: en paralelo, cada una en su worktree
+### A4 y A5: pendientes, en paralelo, cada una en su worktree
 
 **A4. Orquestación ADK + Vertex AI**
 - Pipeline `SequentialAgent` "gemmype_pipeline":
@@ -109,7 +109,7 @@ backend/
   - Heartbeat cada 15 s.
 - **Commits:** `feat(cola): async webhook processing with Cloud Tasks`, `feat(trazas): stream execution events over SSE`
 
-### A6. Despliegue en Google Cloud (bloqueante)
+### A6. Despliegue en Google Cloud (pendiente)
 - `backend/Dockerfile` que solo empaqueta la API, con usuario no root.
 - Eliminar `StaticFiles` de `main.py` y la CSP de rutas `/panel`, que pasa al frontend (Plan B).
 - `cloudbuild.yaml`: build, push a Artifact Registry y deploy a Cloud Run (`southamerica-east1`).
@@ -119,7 +119,7 @@ backend/
 - `.env.example` completo: agrega `GEMMYPE_STORE`, `GEMMYPE_DATA`, `TZ_OFFSET_HORAS`, las variables de Vertex y de Cloud Tasks, y `GEMINI_MODEL_*`.
 - **Commit:** `chore(deploy): split API service and add Cloud Build pipeline`
 
-### A7. Code review y cierre (final)
+### A7. Code review y cierre (pendiente)
 - Revisión con `code-review-and-quality` y `security-and-hardening`, verificando las 7 métricas una por una.
 - Verificación funcional: levantar con `uvicorn app.main:app`, mandar un webhook firmado de prueba, revisar los logs y ver los eventos en `curl -N /api/panel/eventos`.
 - Documentación en `.docs/backend/`: `arquitectura.md` (módulos y fronteras), `agentes.md` (pipeline ADK), `eventos.md` y `despliegue.md`.
