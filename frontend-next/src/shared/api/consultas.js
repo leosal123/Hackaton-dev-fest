@@ -5,6 +5,7 @@ import { useSesion } from '../sesion/SesionContext.jsx'
 import { ErrorApi } from './cliente.js'
 import { intervaloDeRespaldo, useEnVivo, fijarEnVivo } from './enVivo.js'
 import { enviarComando, enviarMensaje, obtenerPanel, obtenerTiendas, obtenerSalud } from './endpoints.js'
+import { incorporarTrama, reiniciarEjecuciones } from './ejecuciones.js'
 import { conectarEventos, rutaEventos } from './eventos.js'
 
 const visible = () => typeof document === 'undefined' || document.visibilityState === 'visible'
@@ -76,11 +77,13 @@ function useEventos(tienda, activo) {
   const cliente = useQueryClient()
   useEffect(() => {
     if (!activo || !sesion) return undefined
+    reiniciarEjecuciones()
     const clave = ['panel', huella, tienda ?? null]
     return conectarEventos({
       ruta: rutaEventos(tienda),
       cabeceras: cabecerasDe(sesion),
-      alEvento: () => {
+      alEvento: (evento) => {
+        incorporarTrama(evento)
         if (escrituraEnCurso(cliente, idEscritura(huella, tienda))) return
         cliente.invalidateQueries({ queryKey: clave })
       },
