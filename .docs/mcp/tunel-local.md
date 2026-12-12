@@ -39,6 +39,15 @@ claude mcp add --transport http gemmype https://<hostname>/mcp --header "Authori
 
 Qué ejercitar: las tools de lectura y de escritura, un resource, un prompt, y el ciclo `proponer_funcion` → botón Aprobar → invocar `custom_<slug>`. `mcp nuevo` debe dejar el bearer anterior en 401.
 
-## Qué quedó verificado aquí
+## Qué quedó verificado el 12 dic 2026
 
-`backend/tests/test_mcp.py` cubre discover `2026-07-28`, el 401, el aislamiento entre tiendas, el rechazo de stock y de claves, la spec maliciosa y el ciclo propuesta → aprobación → invocación. No se ejecutaron `cloudflared`, MCP Inspector ni `claude mcp add` en esta máquina: sin ese túnel la métrica 7 del plan sigue pendiente.
+`cloudflared` 2026.12.0 abrió un túnel rápido hacia `uvicorn` en el puerto 8080. El cliente del SDK, por HTTPS, comprobó:
+
+- sin token, `POST /mcp` responde 401;
+- `server/discover` anuncia `2026-07-28` y `serverInfo` GemMype;
+- las diez tools fijas, el resource `tienda://kpis/hoy` y el prompt `cierre_de_caja`;
+- una tienda ve su inventario y no el de la otra;
+- una venta se aplica una vez y la misma `idempotency_key` se rechaza;
+- tras aprobar `custom_cafes_bajos`, la tool aparece solo para esa tienda y la otra recibe error.
+
+`claude mcp add --transport http` quedó conectado a ese túnel. El CLI de MCP Inspector, con `--protocol-era modern`, listó las tools, ejecutó `custom_cafes_bajos` y leyó `tienda://inventario`. `proponer_funcion` respondió «No pude armar una función válida» porque `GEMINI_API_KEY` está vacío; la aprobación usó `resolver_aprobacion`, el mismo servicio que el botón de WhatsApp. El hostname `*.trycloudflare.com` deja de servir cuando se cierra `cloudflared`.
