@@ -64,15 +64,50 @@ def test_clave_repetida_da_409_y_no_aplica_dos_veces(cliente_app, cabecera_dueno
     assert negocio.leer(NUMERO)["fiados"]["Carlos"] == round(deuda - 5.0, 2)
 
 
-def test_la_clave_aplicada_en_un_tipo_tambien_es_409_en_el_otro(cliente_app, cabecera_dueno):
-    assert cliente_app.post(URL, json=stock(), headers=cabecera_dueno).status_code == 200
-    assert cliente_app.post(URL, json=abono(), headers=cabecera_dueno).status_code == 409
+def test_misma_clave_con_otro_cuerpo_da_422_con_el_esquema_de_validacion_y_no_aplica(cliente_app, cabecera_dueno):
+    assert cliente_app.post(URL, json=stock(valor=12), headers=cabecera_dueno).status_code == 200
+    antes = negocio.leer(NUMERO)
+    for otro in (stock(valor=13), stock(producto="capuchino", valor=12), abono()):
+        r = cliente_app.post(URL, json=otro, headers=cabecera_dueno)
+        assert r.status_code == 422, r.text
+        detalle = r.json()["detail"]
+        assert isinstance(detalle, list) and detalle[0]["loc"] == ["body", "idempotency_key"] and {"type", "loc", "msg"} <= set(detalle[0])
+    assert negocio.leer(NUMERO) == antes
+    assert cliente_app.post(URL, json=stock(valor=12), headers=cabecera_dueno).status_code == 409
+
+
+def test_se_guarda_clave_y_huella_sin_exponer_la_huella(cliente_app, cabecera_dueno):
+    r = cliente_app.post(URL, json=abono(monto=5.0), headers=cabecera_dueno)
+    guardada = negocio.leer(NUMERO)["claves_idempotencia"]
+    assert len(guardada) == 1 and guardada[0]["clave"] == CLAVE and len(guardada[0]["huella"]) == 64
+    assert guardada[0]["huella"] not in r.text and "huella" not in r.text
+
+
+def test_la_huella_es_estable_para_el_mismo_cuerpo_y_distinta_para_otro():
+    h = lambda op: negocio.huella_operacion(op)  # noqa: E731
+    assert h({"tipo": "abono", "cliente": "A", "monto": 5.0}) == h({"monto": 5.0, "cliente": "A", "tipo": "abono"})
+    assert h({"tipo": "abono", "cliente": "A", "monto": 5.0}) != h({"tipo": "abono", "cliente": "A", "monto": 5.01})
+
+
+def test_un_comando_sin_efecto_falla_antes_de_consumir_la_clave(cliente_app, cabecera_dueno, monkeypatch):
+    antes = negocio.leer(NUMERO)
+    with monkeypatch.context() as parche:
+        parche.setattr(negocio, "aplicar_ops", lambda est, ops, origen: ([], []))
+        assert cliente_app.post(URL, json=stock(valor=3), headers=cabecera_dueno).status_code == 422
+    assert negocio.leer(NUMERO) == antes
+    assert cliente_app.post(URL, json=stock(valor=3), headers=cabecera_dueno).status_code == 200
+
+
+def test_monto_acepta_enteros_y_decimales_json(cliente_app, cabecera_dueno):
+    assert cliente_app.post(URL, json=abono(monto=1, clave="clave-entero-1"), headers=cabecera_dueno).status_code == 200
+    assert cliente_app.post(URL, content='{"tipo":"registrar_abono","datos":{"cliente":"Carlos","monto":1.5e0},"idempotency_key":"clave-decimal"}',
+                            headers={**cabecera_dueno, "content-type": "application/json"}).status_code == 200
 
 
 @pytest.mark.parametrize("cuerpo", [
     stock(valor=-1), stock(valor=10001), stock(valor=1.5), stock(valor="5"), stock(valor=True), stock(valor=None),
     stock(producto=""), stock(producto="x" * 41),
-    abono(monto=0), abono(monto=-3), abono(monto="diez"), abono(monto=1_000_001), abono(monto=0.001), abono(cliente=""),
+    abono(monto=0), abono(monto=-3), abono(monto="diez"), abono(monto="10.5"), abono(monto=True), abono(monto=None), abono(monto=[1]), abono(monto=1_000_001), abono(monto=0.001), abono(cliente=""),
     stock(clave="corta"), stock(clave="a" * 65), stock(clave="con espacio 123"), stock(clave="ñandú-12345"), stock(clave="clave-valida\n"),
     {"tipo": "borrar_todo", "datos": {}, "idempotency_key": CLAVE},
     {"datos": {"producto": "cafe", "stock": 1}, "idempotency_key": CLAVE},
@@ -108,12 +143,12 @@ def test_guarda_solo_las_ultimas_100_claves_y_nunca_las_expone(cliente_app, cabe
     for i in range(101):
         assert cliente_app.post(URL, json=stock(valor=i % 50, clave=f"clave-{i:04d}"), headers=cabecera_dueno).status_code == 200
     claves = negocio.leer(NUMERO)["claves_idempotencia"]
-    assert len(claves) == 100 and claves[0] == "clave-0001" and claves[-1] == "clave-0100"
-    assert cliente_app.post(URL, json=stock(clave="clave-0100"), headers=cabecera_dueno).status_code == 409
+    assert [c["clave"] for c in claves] == [f"clave-{i:04d}" for i in range(1, 101)]
+    assert cliente_app.post(URL, json=stock(valor=100 % 50, clave="clave-0100"), headers=cabecera_dueno).status_code == 409
     assert cliente_app.post(URL, json=stock(clave="clave-0000"), headers=cabecera_dueno).status_code == 200
     for r in (cliente_app.get("/api/panel", headers=cabecera_dueno), cliente_app.get("/api/tiendas", headers=CABECERA_ADMIN),
               cliente_app.post(URL, json=stock(clave="clave-nueva-1"), headers=cabecera_dueno)):
-        assert "claves_idempotencia" not in r.text and "clave-0100" not in r.text
+        assert "claves_idempotencia" not in r.text and "clave-0100" not in r.text and "huella" not in r.text
 
 
 def test_reintentos_concurrentes_con_la_misma_clave_aplican_una_sola_vez(cliente_app, cabecera_dueno):

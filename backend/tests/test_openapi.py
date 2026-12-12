@@ -37,6 +37,11 @@ def test_comando_documentado_como_union_discriminada_por_tipo():
     assert esquema["ComandoAjustarStock"]["required"] == ["tipo", "datos", "idempotency_key"]
 
 
+def test_panel_discrimina_la_respuesta_por_vacio():
+    esquema = main.app.openapi()["paths"]["/api/panel"]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
+    assert esquema["discriminator"]["propertyName"] == "vacio" and set(esquema["discriminator"]["mapping"]) == {"true", "false"}
+
+
 def test_eventos_sse_son_componentes_aunque_no_haya_endpoint():
     esquema = main.app.openapi()
     for nombre in ("PayloadInicio", "PayloadPaso", "PayloadFin", "Herramienta", "EjecucionInicio", "EjecucionPaso", "EjecucionFin", "TokensEjecucion"):

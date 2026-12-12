@@ -142,7 +142,7 @@ class PanelTienda(BaseModel):
     ahora: int
 
 
-PanelRespuesta = PanelVacio | PanelTienda
+PanelRespuesta = Annotated[PanelVacio | PanelTienda, Field(discriminator="vacio")]
 
 
 class Kpis(BaseModel):
@@ -199,7 +199,7 @@ class DatosRegistrarAbono(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     cliente: str = Field(min_length=1, max_length=40)
-    monto: Annotated[float, Field(gt=0, le=1_000_000, allow_inf_nan=False)]
+    monto: Annotated[float, Field(strict=True, gt=0, le=1_000_000, allow_inf_nan=False)]
 
     @field_validator("monto")
     @classmethod

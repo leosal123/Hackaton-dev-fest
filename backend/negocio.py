@@ -8,6 +8,7 @@ En producción este módulo escribiría en Firestore; aquí usa un JSON con escr
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import threading
@@ -413,20 +414,36 @@ class ComandoDuplicado(Exception):
     pass
 
 
+class ClaveReutilizada(Exception):
+    pass
+
+
 class RecursoInexistente(Exception):
     pass
 
 
+class ComandoSinEfecto(Exception):
+    pass
+
+
+def huella_operacion(op: dict[str, Any]) -> str:
+    return hashlib.sha256(json.dumps(op, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
 def ejecutar_comando(est: dict[str, Any], clave: str, op: dict[str, Any]) -> None:
     claves = est["claves_idempotencia"]
-    if clave in claves:
-        raise ComandoDuplicado(clave)
+    huella = huella_operacion(op)
+    previa = next((c for c in claves if c["clave"] == clave), None)
+    if previa:
+        raise ComandoDuplicado(clave) if previa["huella"] == huella else ClaveReutilizada(clave)
     if op["tipo"] == "ajuste" and op["producto"] not in est["inventario"]:
         raise RecursoInexistente("Producto no encontrado")
     if op["tipo"] == "abono" and op["cliente"] not in est["fiados"]:
         raise RecursoInexistente("Cliente no encontrado")
-    aplicar_ops(est, [op], "panel")
-    claves.append(clave)
+    lineas, _ = aplicar_ops(est, [op], "panel")
+    if not lineas:
+        raise ComandoSinEfecto(clave)
+    claves.append({"clave": clave, "huella": huella})
     del claves[:-CLAVES_IDEMPOTENCIA_MAX]
 
 

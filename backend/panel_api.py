@@ -18,6 +18,7 @@ from collections import deque
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 
 import contratos
 
@@ -207,8 +208,13 @@ def comandos(comando: contratos.Comando, tienda: str | None = None,
             negocio.ejecutar_comando(est, comando.idempotency_key, comando.a_operacion())
         except negocio.ComandoDuplicado:
             raise HTTPException(409, "Comando ya aplicado") from None
+        except negocio.ClaveReutilizada:
+            raise RequestValidationError([{"type": "idempotency_key_reutilizada", "loc": ("body", "idempotency_key"),
+                                           "msg": "La idempotency_key ya se usó con otro cuerpo", "input": comando.idempotency_key}]) from None
         except negocio.RecursoInexistente as e:
             raise HTTPException(404, str(e)) from None
+        except negocio.ComandoSinEfecto:
+            raise HTTPException(422, "El comando no tuvo efecto") from None
         return est
 
     est = negocio.transaccion(numero, aplicar)

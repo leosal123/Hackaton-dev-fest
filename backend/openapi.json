@@ -1597,7 +1597,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "anyOf": [
+                  "discriminator": {
+                    "mapping": {
+                      "false": "#/components/schemas/PanelTienda",
+                      "true": "#/components/schemas/PanelVacio"
+                    },
+                    "propertyName": "vacio"
+                  },
+                  "oneOf": [
                     {
                       "$ref": "#/components/schemas/PanelVacio"
                     },

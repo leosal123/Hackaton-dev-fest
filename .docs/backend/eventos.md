@@ -65,7 +65,7 @@ paso   persistencia ok                   paso 4  90 ms
 fin                                      paso 0  ok  3100 ms  1762/156 tokens
 ```
 
-Con un mensaje de solo texto desaparecen los dos eventos de percepción y los pasos se numeran desde el orquestador (paso 1).
+Con un mensaje de solo texto no hay eventos de percepción.
 
 ## Fallos
 
