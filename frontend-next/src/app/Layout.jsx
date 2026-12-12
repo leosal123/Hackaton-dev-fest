@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router'
+import { NavLink, Outlet, useNavigation } from 'react-router'
 
 const enlaces = [
   { to: '/', label: 'Panel', end: true },
@@ -8,6 +8,8 @@ const enlaces = [
 ]
 
 export function Layout() {
+  const navigation = useNavigation()
+
   return (
     <>
       <header>
@@ -18,6 +20,7 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
+        <output>{navigation.state === 'idle' ? null : 'Cargando…'}</output>
       </header>
       <main>
         <Outlet />
