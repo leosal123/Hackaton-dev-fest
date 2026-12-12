@@ -154,7 +154,8 @@ def test_worker_oidc_y_payload(monkeypatch):
     llamados = []
     monkeypatch.setattr(oidc, "verificar", lambda token, audiencia: {"aud": audiencia, "iss": "https://accounts.google.com", "email": CUENTA, "email_verified": True})
 
-    async def procesar(m, consultar):
+    async def procesar(m, consultar, *, reintentar):
+        assert reintentar
         llamados.append(m)
 
     monkeypatch.setattr(whatsapp, "procesar", procesar)
@@ -187,6 +188,79 @@ def test_worker_reentrega_no_duplica_venta(monkeypatch, tienda_lista, enviados):
         assert c.post("/internal/tareas/procesar", json={"mensaje": MENSAJE}, headers=h).status_code == 200
     assert len(llamados) == 1
     assert negocio.snapshot(tienda_lista)["inventario"]["cafe"]["stock"] == stock - 2
+
+
+@pytest.mark.parametrize("momento", ["antes_de_guardar", "despues_de_guardar"])
+def test_worker_recupera_interrupcion_sin_duplicar(monkeypatch, tienda_lista, enviados, momento):
+    from app.modules.negocio import application as negocio
+
+    cloud(monkeypatch)
+    identidad = {"iss": "https://accounts.google.com", "email": CUENTA, "email_verified": True}
+    monkeypatch.setattr(oidc, "verificar", lambda token, audiencia: {**identidad, "aud": audiencia})
+    llamadas = []
+
+    async def consultar(**kwargs):
+        llamadas.append(kwargs)
+        return {"intencion": "venta", "operaciones": [{"tipo": "venta", "producto": "cafe", "cantidad": 2}]}
+
+    def interrumpir(*args, **kwargs):
+        raise OSError("Interrupción de prueba")
+
+    async def interrumpir_respuesta(*args, **kwargs):
+        interrumpir()
+
+    app = FastAPI()
+    app.include_router(whatsapp.crear_router(consultar))
+    cliente = TestClient(app)
+    stock = negocio.snapshot(tienda_lista)["inventario"]["cafe"]["stock"]
+    h = {"Authorization": "Bearer prueba"}
+
+    def entregar():
+        return cliente.post("/internal/tareas/procesar", json={"mensaje": MENSAJE}, headers=h)
+
+    with monkeypatch.context() as fallo:
+        if momento == "antes_de_guardar":
+            fallo.setattr(negocio, "aplicar_ops", interrumpir)
+        else:
+            fallo.setattr(whatsapp, "_decir", interrumpir_respuesta)
+        assert entregar().status_code == 503
+
+    assert entregar().status_code == 200
+    est = negocio.snapshot(tienda_lista)
+    assert est["inventario"]["cafe"]["stock"] == stock - 2
+    assert sum(m["tipo"] == "venta" for m in est["movimientos"]) == 1
+    assert est["uso"]["n"] == 1
+    assert len(llamadas) == (2 if momento == "antes_de_guardar" else 1)
+    assert not est["mensajes_en_proceso"]
+
+
+def test_dos_entregas_en_proceso_guardan_una_sola_venta(tienda_lista, enviados):
+    from app.modules.negocio import application as negocio
+
+    stock = negocio.snapshot(tienda_lista)["inventario"]["cafe"]["stock"]
+
+    async def probar():
+        llegaron = asyncio.Event()
+        entradas = 0
+
+        async def consultar(**kwargs):
+            nonlocal entradas
+            entradas += 1
+            if entradas == 2:
+                llegaron.set()
+            await llegaron.wait()
+            return {"intencion": "venta", "operaciones": [{"tipo": "venta", "producto": "cafe", "cantidad": 2}]}
+
+        await asyncio.wait_for(asyncio.gather(
+            whatsapp.procesar(MENSAJE, consultar, reintentar=True),
+            whatsapp.procesar(MENSAJE, consultar, reintentar=True),
+        ), timeout=3)
+
+    asyncio.run(probar())
+    est = negocio.snapshot(tienda_lista)
+    assert est["inventario"]["cafe"]["stock"] == stock - 2
+    assert sum(m["tipo"] == "venta" for m in est["movimientos"]) == 1
+    assert est["uso"]["n"] == 1
 
 
 def test_cloud_run_no_permite_inline(monkeypatch):
