@@ -92,10 +92,11 @@ frontend/
 - Conserva los escenarios, la cola offline con replay y la grabación de audio.
 - **Commit:** `feat(simulador): port simulator as backend client`
 
-### B7. PWA y despliegue (pendiente)
+### B7. PWA y configuración de Firebase Hosting (pendiente)
 - `vite-plugin-pwa` (Workbox): precache desde el manifest del build y NetworkOnly para `/api/**`.
-- `firebase.json` con CSP, headers de seguridad y rewrite SPA. La API se llama directo al dominio de Cloud Run, con CORS en allowlist (Plan A6).
-- Eliminar los archivos legacy: `panel.html`, `panel.js`, `sw.js`, `vendor/` e `index.html` viejo.
+- `firebase.json` con CSP, headers de seguridad y rewrite SPA. La API se llama directo al dominio de Cloud Run vía `VITE_API_BASE_URL`, con CORS en allowlist (Plan A6).
+- Promover `frontend-next/` a `frontend/` y eliminar los archivos legacy: `panel.html`, `panel.js`, `sw.js`, `vendor/` e `index.html` viejo.
+- **Nota de alcance:** la automatización de despliegues continuos a Firebase Hosting en `main` y los Preview Channels en PRs se gestiona en **Plan D (`D5`)**.
 - **Commit:** `chore(frontend): add PWA and Firebase Hosting config`
 
 ### B8. Verificación, code review y cierre (pendiente)
