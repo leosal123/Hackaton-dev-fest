@@ -1,0 +1,16 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any, Protocol
+
+
+class Repositorio(Protocol):
+    def leer(self, numero: str) -> dict[str, Any] | None: ...
+
+    def contar(self) -> int: ...
+
+    def listar(self, limite: int = 200) -> list[tuple[str, dict[str, Any]]]: ...
+
+    def transaccion(self, numero: str, fn: Callable[[dict[str, Any]], Any]) -> tuple[Any, bool]: ...
+
+    def eliminar(self, numero: str) -> None: ...

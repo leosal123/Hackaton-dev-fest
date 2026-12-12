@@ -11,9 +11,9 @@ from conftest import CABECERA_ADMIN, CLAVE_PANEL, NUMERO
 
 import acceso
 import agente
-import negocio
 import panel_api
 import whatsapp
+from app.modules.negocio import application as negocio
 
 N = NUMERO
 

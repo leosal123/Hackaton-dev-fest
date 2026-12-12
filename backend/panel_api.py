@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 
 import contratos
+from app.modules.negocio import application as negocio
 
 router = APIRouter()
 
@@ -103,7 +104,6 @@ def _autenticar(request: Request, clave: str | None, token: str | None) -> tuple
 
 def _vista_tienda(numero: str, est: dict[str, Any], modo: str) -> dict[str, Any]:
     import acceso
-    import negocio
 
     perfil = est["perfil"]
     return {
@@ -120,7 +120,6 @@ def _vista_tienda(numero: str, est: dict[str, Any], modo: str) -> dict[str, Any]
 
 def _numero_admin(tienda: str | None) -> str:
     import acceso
-    import negocio
 
     if not tienda:
         return _numero_panel()
@@ -145,7 +144,6 @@ def _sin_cache(respuesta: Any) -> Any:
 @router.get("/api/panel", response_model=contratos.PanelRespuesta)
 def panel(request: Request, tienda: str | None = None, x_panel_clave: str | None = Header(None),
           x_panel_token: str | None = Header(None)) -> Any:
-    import negocio
 
     modo, tok = _autenticar(request, x_panel_clave, x_panel_token)
     if modo == "dueno" and tok:
@@ -163,7 +161,6 @@ def panel(request: Request, tienda: str | None = None, x_panel_clave: str | None
 def tiendas(request: Request, x_panel_clave: str | None = Header(None)) -> Any:
     """Vista de todas las tiendas para el equipo o el jurado (solo con la clave del equipo)."""
     import acceso
-    import negocio
 
     _autenticar(request, x_panel_clave, None)
     lista = _cacheado("lista", 4, negocio.listar)
@@ -194,7 +191,6 @@ RESPUESTAS_COMANDO = {
 @router.post("/api/panel/comandos", response_model=contratos.PanelTienda, responses=RESPUESTAS_COMANDO)
 def comandos(comando: contratos.Comando, tienda: str | None = None,
              sesion: tuple[str, dict[str, Any] | None] = Depends(_sesion)) -> Any:
-    import negocio
 
     modo, tok = sesion
     numero = tok["n"] if modo == "dueno" and tok else _numero_admin(tienda)

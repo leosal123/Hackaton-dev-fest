@@ -7,9 +7,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import main
-import negocio
 import panel_api
 import whatsapp
+from app.modules.negocio import application as negocio
+from app.modules.negocio.infrastructure import repo_json
 
 NUMERO = "51900000001"
 SECRETO_META = "secreto-test"
@@ -43,7 +44,7 @@ def entorno(monkeypatch, tmp_path):
         monkeypatch.setenv(nombre, valor)
     for nombre in VARIABLES_AUSENTES:
         monkeypatch.delenv(nombre, raising=False)
-    monkeypatch.setattr(negocio, "RUTA", tmp_path / "estado.json")
+    monkeypatch.setattr(repo_json, "RUTA", tmp_path / "estado.json")
     monkeypatch.setattr(negocio, "USAR_FIRESTORE", False)
     _limpiar_estado_en_memoria()
     yield

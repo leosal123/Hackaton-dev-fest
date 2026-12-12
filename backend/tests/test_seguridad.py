@@ -10,9 +10,9 @@ import pytest
 from conftest import CABECERA_ADMIN, NUMERO
 
 import acceso
-import negocio
 import panel_api
 import whatsapp
+from app.modules.negocio import application as negocio
 
 N = NUMERO
 OK = CABECERA_ADMIN

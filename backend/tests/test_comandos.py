@@ -4,7 +4,7 @@ import pytest
 from conftest import CABECERA_ADMIN, NUMERO
 
 import acceso
-import negocio
+from app.modules.negocio import application as negocio
 
 URL = "/api/panel/comandos"
 CLAVE = "clave-0001-valida"

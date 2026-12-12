@@ -18,7 +18,8 @@ import os
 import sys
 import time
 
-import negocio
+from app.modules.negocio import application as negocio
+from app.modules.negocio.infrastructure import repo_json
 
 DEMO_ID = "demo-"
 
@@ -70,19 +71,14 @@ def armar(est: dict, rubro: str, nombre: str, mensajes: list) -> None:
 
 
 def main() -> None:
-    destino = "Firestore" if negocio.USAR_FIRESTORE else f"archivo local {negocio.RUTA}"
+    destino = "Firestore" if negocio.USAR_FIRESTORE else f"archivo local {repo_json.RUTA}"
     if "--borrar" in sys.argv:
         print(f"Se eliminarán las tiendas «{DEMO_ID}…» en {destino}.")
         if "--confirmar" not in sys.argv:
             print("Agrega --confirmar para ejecutar.")
             return
         for id_, *_ in TIENDAS:
-            if negocio.USAR_FIRESTORE:
-                negocio._ref_firestore(id_).delete()  # noqa: SLF001
-            else:
-                todo = negocio._leer()  # noqa: SLF001
-                todo.pop(id_, None)
-                negocio._escribir(todo)  # noqa: SLF001
+            negocio.eliminar(id_)
         print("Listo.")
         return
     print(f"Tiendas simuladas a crear en {destino}:")
