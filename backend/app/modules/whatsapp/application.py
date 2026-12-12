@@ -477,12 +477,12 @@ def _generacion(est: dict[str, Any], revocar: bool) -> int:
 async def _enviar_panel(numero: str, revocar: bool) -> None:
     """Enlace personal al panel: token firmado en el fragmento (#t=…), que nunca viaja al servidor."""
     _log_entrada(numero, "texto", "panel nuevo" if revocar else "panel")
-    base = _env("PUBLIC_URL").rstrip("/")
-    if not acceso.disponible() or not base.startswith("https://"):
+    base = config.url_panel_publica(config.ajustes().panel_public_url)
+    if not acceso.disponible() or base is None:
         await _decir(numero, "El panel web todavía no está activado en este servidor.")
         return
     gen = negocio.transaccion(numero, lambda e: _generacion(e, revocar))
-    url = f"{base}/panel.html#t={acceso.crear_token(numero, gen)}"
+    url = f"{base}#t={acceso.crear_token(numero, gen)}"
     cabecera = "🔄 Listo, el enlace anterior ya no funciona." if revocar else "📊 *Tu panel en vivo*"
     await _decir(numero, f"{cabecera}\n{url}\n\nEs personal: no lo compartas. Vence en 7 días. "
                          "Si lo compartiste por error, escribe *panel nuevo*.",

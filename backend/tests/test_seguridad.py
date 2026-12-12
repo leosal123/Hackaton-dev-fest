@@ -17,10 +17,6 @@ from app.modules.whatsapp import application as whatsapp
 N = NUMERO
 OK = CABECERA_ADMIN
 
-CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-       "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
-
-
 def test_cabeceras_no_ascii_del_panel_dan_401_nunca_500(cliente_app):
     # --- 1) Cabeceras con texto no ASCII -> 401/403, nunca 500 (TestClient relanza las excepciones del servidor)
     c = cliente_app
@@ -161,10 +157,12 @@ def test_api_mensaje_falla_cerrado(cliente_app, monkeypatch):
 
 
 @pytest.mark.parametrize("ruta", ["/panel.html", "/panel.js", "/Panel.html", "/./panel.html"])
-def test_el_panel_lleva_content_security_policy(cliente_app, ruta):
+def test_el_backend_no_sirve_el_panel_estatico(cliente_app, ruta):
     # --- 5) Cabeceras de seguridad
     r = cliente_app.get(ruta)
-    assert r.headers.get("content-security-policy") == CSP, (ruta, r.status_code, dict(r.headers))
+    assert r.status_code == 404
+    assert "content-security-policy" not in r.headers
+    assert r.headers["x-content-type-options"] == "nosniff"
 
 
 @pytest.mark.parametrize("ruta", ["/privacidad.html", "/", "/index.html", "/api/salud", "/api/panel", "/webhook/whatsapp"])
@@ -174,10 +172,10 @@ def test_el_resto_de_rutas_no_lleva_csp_pero_si_cabeceras_basicas(cliente_app, r
     assert r.headers["x-content-type-options"] == "nosniff" and r.headers["referrer-policy"] == "no-referrer" and r.headers["x-frame-options"] == "DENY", (ruta, dict(r.headers))
 
 
-def test_las_cabeceras_no_rompen_el_json_ni_el_panel_estatico(cliente_app):
+def test_las_cabeceras_no_rompen_el_json_de_la_api(cliente_app):
     c = cliente_app
     assert c.get("/api/salud").json()["ok"] is True and c.get("/api/panel", headers=OK).json() is not None  # el JSON no se rompe
-    assert c.get("/panel.html").status_code == 200
+    assert c.get("/panel.html").status_code == 404
 
 
 def test_el_tope_de_tiendas_invalida_la_cache_al_crear_una_tienda(monkeypatch):
