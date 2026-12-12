@@ -193,6 +193,8 @@ def test_reiniciar_pide_confirmacion_y_cancelar_no_borra(tienda_con_venta, chat,
     chat.boton("reiniciar:no")
     assert "no borré" in enviados[-1][1] and negocio.leer(N)["movimientos"]
     assert negocio.leer(N)["pendiente_reinicio"] is None  # cancelar limpia el pedido
+    chat.boton("reiniciar:si")
+    assert "venció" in enviados[-1][1] and negocio.leer(N)["movimientos"] and negocio.leer(N)["perfil"]["etapa"] == "listo"
 
 
 def test_reiniciar_confirmado_sin_pedido_previo_no_borra(tienda_con_venta, chat, enviados):
@@ -205,7 +207,7 @@ def test_reiniciar_confirmado_borra_y_no_resucita_enlaces_revocados(tienda_con_v
     chat.texto("panel nuevo")
     enviados.clear()
     chat.texto("/reiniciar")
-    assert negocio.leer(N)["pendiente_reinicio"]
+    assert negocio.leer(N)["pendiente_reinicio"] and negocio.leer(N)["movimientos"]
     chat.boton("reiniciar:si")
     assert enviados[-1][0] == "lista" and negocio.leer(N)["perfil"]["etapa"] == "rubro" and not negocio.leer(N)["movimientos"]
     assert negocio.leer(N)["panel_gen"] == 1  # el reinicio no resucita enlaces revocados
