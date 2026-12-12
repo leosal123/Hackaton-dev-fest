@@ -50,11 +50,16 @@ describe('escritura optimista', () => {
 
 describe('pipeline de agentes', () => {
   it('convierte una traza en cuatro pasos', () => {
-    const pasos = pasosDeTraza(PANEL.traza[0])
+    const pasos = pasosDeTraza({ ...PANEL.traza[0], operaciones_guardadas: 1 })
     expect(pasos.map((p) => p.rol)).toEqual(['percepcion', 'orquestador', 'validador', 'persistencia'])
     expect(pasos[0].estado).toBe('omitido')
     expect(pasos[1].herramientas[0].nombre).toBe('venta')
     expect(pasos[3].estado).toBe('ok')
+  })
+  it.each([undefined, null, 0])('no deduce operaciones guardadas de las llamadas (%s)', (operaciones_guardadas) => {
+    const pasos = pasosDeTraza({ ...PANEL.traza[0], operaciones_guardadas })
+    expect(pasos[3].estado).toBe('omitido')
+    expect(pasos[3].detalle).not.toContain('Guardó')
   })
   it('en el simulador marca lo descartado y no persiste', () => {
     const pasos = pasosDeMensaje({ llamadas: [{ nombre: 'registrar_venta', args: { producto: 'x' } }], descartadas: ['producto x no existe'], operaciones: [], modelo: 'g', ms: 1, transcripcion: 'hola' }, 'audio')

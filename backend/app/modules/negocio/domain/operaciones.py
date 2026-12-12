@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from math import isfinite
 from typing import Any
 
 from app.modules.negocio.domain.formato import fmt, nuevo_id
@@ -8,7 +9,18 @@ from app.modules.negocio.domain.resumen_diario import conservar_movimiento
 from app.shared.reloj import ahora_ms
 
 
-def aplicar_ops(est: dict[str, Any], ops: list[dict[str, Any]], origen: str) -> tuple[list[str], list[str]]:
+def error_abono(fiados: dict[str, float], cliente: str, monto: float) -> str | None:
+    saldo = fiados.get(cliente, 0)
+    if saldo <= 0:
+        return "El cliente no tiene una deuda pendiente."
+    if not isfinite(monto) or monto <= 0:
+        return "El abono debe ser mayor que cero."
+    if monto > saldo:
+        return f"El abono supera el saldo vigente de {fmt(saldo)}."
+    return None
+
+
+def aplicar_ops(est: dict[str, Any], ops: list[dict[str, Any]], origen: str, *, rechazadas: list[str] | None = None) -> tuple[list[str], list[str]]:
     inv, fiados = est["inventario"], est["fiados"]
     lineas: list[str] = []
     alertas: list[str] = []
@@ -75,7 +87,12 @@ def aplicar_ops(est: dict[str, Any], ops: list[dict[str, Any]], origen: str) -> 
             lineas.append(f"💸 Gasto: {op.get('concepto') or 'sin concepto'} = {fmt(op['monto'])}")
         elif tipo == "abono":
             c = op["cliente"]
-            nuevo = max(0.0, round(fiados.get(c, 0) - op["monto"], 2))
+            error = error_abono(fiados, c, op["monto"])
+            if error:
+                if rechazadas is not None:
+                    rechazadas.append(error)
+                continue
+            nuevo = round(fiados[c] - op["monto"], 2)
             if nuevo == 0:
                 fiados.pop(c, None)
             else:

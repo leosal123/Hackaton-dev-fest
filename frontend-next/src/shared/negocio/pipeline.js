@@ -10,9 +10,15 @@ const texto = (args) => {
 
 const nombreBonito = (nombre) => nombre.replace(/^registrar_/, '').replaceAll('_', ' ')
 
-export function pasosDe({ origen = 'texto', transcripcion = '', llamadas = [], descartadas = [], operaciones, modelo = '', ms = 0, persiste }) {
+export function pasosDe({ origen = 'texto', transcripcion = '', llamadas = [], descartadas = [], operaciones, modelo = '', ms = 0, guardadas }) {
   const multimodal = origen === 'audio' || origen === 'voz' || origen === 'imagen' || origen === 'foto'
   const aceptadas = operaciones ? operaciones.length : Math.max(0, llamadas.length - descartadas.length)
+  const persistenciaReal = guardadas !== undefined
+  const cantidad = persistenciaReal ? guardadas : aceptadas
+  let detallePersistencia = 'No se guardó nada.'
+  if (guardadas === null) detallePersistencia = 'No hay confirmación de persistencia.'
+  else if (persistenciaReal && cantidad > 0) detallePersistencia = `Guardó ${cantidad} ${cantidad === 1 ? 'operación' : 'operaciones'}.`
+  else if (!persistenciaReal && cantidad > 0) detallePersistencia = `Simulación: ${cantidad} ${cantidad === 1 ? 'operación lista' : 'operaciones listas'}, no se guarda nada.`
   return [
     {
       rol: 'percepcion',
@@ -32,11 +38,11 @@ export function pasosDe({ origen = 'texto', transcripcion = '', llamadas = [], d
     },
     {
       rol: 'persistencia',
-      estado: aceptadas ? (persiste ? 'ok' : 'omitido') : 'omitido',
-      detalle: !aceptadas ? 'No se guardó nada.' : persiste ? `Guardó ${aceptadas} ${aceptadas === 1 ? 'operación' : 'operaciones'}.` : `Simulación: ${aceptadas} ${aceptadas === 1 ? 'operación lista' : 'operaciones listas'}, no se guarda nada.`,
+      estado: persistenciaReal && cantidad > 0 ? 'ok' : 'omitido',
+      detalle: detallePersistencia,
     },
   ]
 }
 
-export const pasosDeTraza = (t) => pasosDe({ ...t, persiste: true })
-export const pasosDeMensaje = (r, origen) => pasosDe({ ...r, origen, persiste: false })
+export const pasosDeTraza = (t) => pasosDe({ ...t, guardadas: t.operaciones_guardadas ?? null })
+export const pasosDeMensaje = (r, origen) => pasosDe({ ...r, origen })

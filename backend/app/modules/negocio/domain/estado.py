@@ -74,5 +74,6 @@ def log_traza(est: dict[str, Any], r: dict[str, Any], origen: str) -> None:
     est["traza"].insert(0, {"id": nuevo_id(), "ts": ahora_ms(), "origen": origen, "modelo": r.get("modelo", ""),
                             "ms": r.get("ms", 0), "intencion": r.get("intencion", ""),
                             "transcripcion": str(r.get("transcripcion", ""))[:400], "llamadas": llamadas,
-                            "descartadas": [str(d)[:100] for d in r.get("descartadas", [])[:5]]})
+                            "descartadas": [str(d)[:100] for d in r.get("descartadas", [])[:5]],
+                            "operaciones_guardadas": r.get("operaciones_guardadas")})
     del est["traza"][8:]

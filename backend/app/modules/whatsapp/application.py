@@ -548,9 +548,10 @@ async def _responder(numero: str, r: dict[str, Any], origen: str, texto_in: str 
     # Una propuesta de boleta pendiente nunca se contabiliza antes de la elección.
     if bol:
         ops = []
-    negocio.transaccion(numero, lambda e: _registrar_entrada(e, r, origen, texto_in))
-    if not ops and seguimiento is not None:
-        await seguimiento.determinista("persistencia", time.perf_counter(), "omitido", "Sin operaciones comerciales que guardar")
+    if not ops:
+        negocio.transaccion(numero, lambda e: _registrar_entrada(e, {**r, "operaciones_guardadas": 0}, origen, texto_in))
+        if seguimiento is not None:
+            await seguimiento.determinista("persistencia", time.perf_counter(), "omitido", "Sin operaciones comerciales que guardar")
     if r.get("intencion") == "consulta" and not ops and not bol:
         est = negocio.snapshot(numero)
         pie = negocio.resumen(est)
@@ -559,15 +560,24 @@ async def _responder(numero: str, r: dict[str, Any], origen: str, texto_in: str 
     partes: list[str] = []
     if ops:
         inicio = time.perf_counter()
+        def persistir(e: dict[str, Any]) -> tuple[list[str], list[str]]:
+            rechazadas: list[str] = []
+            lineas, _ = negocio.aplicar_ops(e, ops, origen, rechazadas=rechazadas)
+            _registrar_entrada(e, {**r, "operaciones_guardadas": len(lineas)}, origen, texto_in)
+            return lineas, rechazadas
+
         try:
-            lineas, _ = negocio.transaccion(numero, lambda e: negocio.aplicar_ops(e, ops, origen))
+            lineas, rechazadas = negocio.transaccion(numero, persistir)
         except Exception:
             if seguimiento is not None:
                 await seguimiento.determinista("persistencia", inicio, "error", "Fallo al guardar operaciones")
             raise
         if seguimiento is not None:
-            await seguimiento.determinista("persistencia", inicio, "ok", "Operaciones comerciales procesadas")
-        partes.append((r.get("respuesta") or "✅ Listo, ya lo anoté:") + "\n" + "\n".join(lineas))
+            await seguimiento.determinista("persistencia", inicio, "ok" if lineas else "omitido",
+                                            "Operaciones comerciales procesadas" if lineas else "Sin operaciones comerciales guardadas")
+        if lineas:
+            partes.append((r.get("respuesta") or "✅ Listo, ya lo anoté:") + "\n" + "\n".join(lineas))
+        partes.extend(rechazadas)
         est = negocio.snapshot(numero)
         for a in est["alertas"][: len(ops)]:
             if time.time() * 1000 - a["ts"] < 5000:
@@ -654,6 +664,8 @@ async def _confirmar(numero: str, boton_id: str) -> None:
                                                  "cantidad": acc["cantidad"], "cliente": acc.get("cliente")}], "confirmación")
             negocio.log_chat(e, "dueno", f"🔘 {op.get('etiqueta') or 'Opción elegida'}", "boton")
         e["pendiente"] = None
+        if lineas:
+            negocio.log_traza(e, {"intencion": tipo, "operaciones_guardadas": len(lineas)}, "boton")
         exito = "✅ Registrado:" if es_boleta else "✅ Confirmado:"
         return exito + "\n" + "\n".join(lineas) if lineas else aviso
 
