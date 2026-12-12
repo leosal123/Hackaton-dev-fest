@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet, useLocation, useNavigation } from 'react-router'
 import { useAnchoMinimo } from '../shared/hooks/useAnchoMinimo.js'
+import { AvisoLimite } from '../shared/api/AvisoLimite.jsx'
 import { useSesion } from '../shared/sesion/SesionContext.jsx'
 import { Icono } from '../shared/ui/Icono.jsx'
 import { Marca } from '../shared/ui/Marca.jsx'
@@ -61,6 +62,7 @@ function LayoutPublico() {
       </header>
       {!ancha && navegacion}
       <main id="contenido" className={pathname === '/' ? estilos.completo : estilos.contenido}>
+        <AvisoLimite />
         <Outlet />
       </main>
       <footer className={estilos.pie}>
@@ -127,6 +129,7 @@ export function Layout() {
         ))}
       </nav>
       <main id="contenido" className={estilos.principal}>
+        <AvisoLimite />
         <Outlet />
       </main>
     </div>

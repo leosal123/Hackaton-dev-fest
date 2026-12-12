@@ -1,8 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
+import { cabecerasDe } from '../sesion/almacen.js'
 import { useSesion } from '../sesion/SesionContext.jsx'
 import { ErrorApi } from './cliente.js'
+import { intervaloDeRespaldo, useEnVivo, fijarEnVivo } from './enVivo.js'
 import { enviarComando, enviarMensaje, obtenerPanel, obtenerTiendas, obtenerSalud } from './endpoints.js'
+import { conectarEventos, rutaEventos } from './eventos.js'
 
 const visible = () => typeof document === 'undefined' || document.visibilityState === 'visible'
 
@@ -13,13 +16,30 @@ function useSalirSi401(error, salir) {
   }, [vencida, salir])
 }
 
+function useEventos(tienda, activo) {
+  const { sesion, huella } = useSesion()
+  const cliente = useQueryClient()
+  useEffect(() => {
+    if (!activo || !sesion) return undefined
+    const clave = ['panel', huella, tienda ?? null]
+    return conectarEventos({
+      ruta: rutaEventos(tienda),
+      cabeceras: cabecerasDe(sesion),
+      alEvento: () => cliente.invalidateQueries({ queryKey: clave }),
+      alConexion: fijarEnVivo,
+    })
+  }, [activo, sesion, tienda, huella, cliente])
+}
+
 export function usePanel(tienda) {
   const { sesion, huella, cabeceras, salir } = useSesion()
+  const enVivo = useEnVivo()
+  useEventos(tienda, Boolean(sesion))
   const consulta = useQuery({
     queryKey: ['panel', huella, tienda ?? null],
     queryFn: () => obtenerPanel(cabeceras, tienda),
     enabled: Boolean(sesion),
-    refetchInterval: (q) => (q.state.error ? 15_000 : visible() ? 2_500 : false),
+    refetchInterval: (q) => intervaloDeRespaldo(enVivo, Boolean(q.state.error), visible()),
   })
   useSalirSi401(consulta.error, salir)
   return consulta

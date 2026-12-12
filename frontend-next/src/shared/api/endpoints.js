@@ -1,5 +1,7 @@
 import { pedir } from './cliente.js'
 
+export const CAMINOS = ['/api/panel', '/api/tiendas', '/api/panel/comandos', '/api/salud', '/api/mensaje', '/api/panel/eventos']
+
 export const obtenerPanel = (cabeceras, tienda) =>
   pedir(tienda ? `/api/panel?tienda=${encodeURIComponent(tienda)}` : '/api/panel', { cabeceras })
 

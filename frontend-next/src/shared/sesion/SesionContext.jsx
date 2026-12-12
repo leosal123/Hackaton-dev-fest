@@ -1,4 +1,6 @@
-import { createContext, use, useState } from 'react'
+import { createContext, use, useCallback, useEffect, useState } from 'react'
+import { claveCache } from '../../app/query-client.js'
+import { alCredencialInvalida } from '../api/cliente.js'
 import { borrarSesion, cabecerasDe, guardarSesion, huella, leerFragmento, leerSesion, limpiarFragmento } from './almacen.js'
 
 const Contexto = createContext(null)
@@ -20,11 +22,14 @@ export function SesionProvider({ children, alSalir }) {
     guardarSesion(nueva)
     setSesion(nueva)
   }
-  const salir = () => {
+  const salir = useCallback(() => {
+    const clave = claveCache(sesion ? huella(sesion.tipo + sesion.valor) : null)
     borrarSesion()
     setSesion(null)
-    alSalir?.()
-  }
+    alSalir?.(clave)
+  }, [sesion, alSalir])
+
+  useEffect(() => alCredencialInvalida(salir), [salir])
 
   const valor = {
     sesion,
