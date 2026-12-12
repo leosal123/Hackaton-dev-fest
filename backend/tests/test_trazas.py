@@ -142,6 +142,7 @@ class RefFalsa:
         self.almacen = almacen
 
     def get(self, transaction=None):
+        assert transaction is None or not transaction.escrituras, "lectura después de escribir dentro de la transacción"
         return SnapFalso(self.almacen.get("indice"))
 
     def collection(self, nombre):
@@ -151,11 +152,14 @@ class RefFalsa:
 class TxFalsa:
     def __init__(self, almacen):
         self.almacen = almacen
+        self.escrituras = 0
 
     def set(self, destino, datos):
+        self.escrituras += 1
         self.almacen["indice" if isinstance(destino, RefFalsa) else destino] = copy.deepcopy(datos)
 
     def delete(self, destino):
+        self.escrituras += 1
         self.almacen.pop(destino, None)
 
 
@@ -201,6 +205,14 @@ def test_limite_se_acota_y_desde_id_negativo_equivale_a_cero():
         trazas.iniciar(inicio("ej-1"))
     assert len(trazas.leer_eventos(TIENDA, 0, 100_000)) == 500
     assert [e.id for e in trazas.leer_eventos(TIENDA, -5, 2)] == [1, 2]
+
+
+def test_la_transaccion_falsa_rechaza_leer_despues_de_escribir():
+    almacen = {}
+    tx = TxFalsa(almacen)
+    tx.set(("eventos", "1"), {})
+    with pytest.raises(AssertionError, match="lectura"):
+        RefFalsa(almacen).get(transaction=tx)
 
 
 class RepoFirestoreFalso(repo_firestore.RepoTrazasFirestore):
