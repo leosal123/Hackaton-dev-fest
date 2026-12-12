@@ -226,7 +226,10 @@ def crear_router(consultar: Consultar) -> APIRouter:
             tarea = cola.MensajeTarea.model_validate_json(cuerpo)
         except ValidationError:
             raise HTTPException(400, "Tarea invalida") from None
-        await procesar(tarea.mensaje, consultar)
+        try:
+            await procesar(tarea.mensaje, consultar, reintentar=True)
+        except Exception:
+            raise HTTPException(503, "Procesamiento interrumpido") from None
         return {"ok": True}
 
     return router
@@ -351,29 +354,36 @@ async def _onboarding(numero: str, etapa: str | None, tipo: str, texto: str, bot
     await _pedir_rubro(numero)
 
 
-async def procesar(m: dict[str, Any], consultar: Consultar) -> None:
+async def procesar(m: dict[str, Any], consultar: Consultar, *, reintentar: bool = False) -> None:
     numero = str(m.get("from", ""))
     try:
         if not _autorizado(numero):
             log.warning("Mensaje de número no autorizado ignorado")
             return
-        if _excede_limite(numero):
-            await enviar_texto(numero, "Vas muy rápido 😅 Espera un momento y vuelve a escribirme.")
-            return
         mid = str(m.get("id", ""))
-        limite = _entero_env("CUOTA_DIA", 150)
-        estado = negocio.transaccion(numero, lambda e: _admitir(e, mid, limite))
-        if estado == "dup":
-            return  # reintento de Meta
-        if estado == "cuota":
-            await enviar_texto(numero, f"Llegaste al límite de {limite} mensajes de hoy 🙏 Mañana puedes seguir. "
-                                       "(Es un tope de la demo para cuidar los costos de IA.)")
-            return
-
         tipo = m.get("type")
         inter = m.get("interactive") or {}
         boton = str((inter.get("button_reply") or inter.get("list_reply") or {}).get("id", ""))
         texto = str((m.get("text") or {}).get("body", ""))[:1000] if tipo == "text" else ""
+        cmd = " ".join(texto.lower().split())
+        procesa_operaciones = tipo in ("text", "image", "audio") and cmd not in (
+            CMD_PANEL | CMD_PANEL_NUEVO | CMD_MCP | CMD_MCP_NUEVO | CMD_AYUDA | {"/reiniciar"}
+        )
+        confirma_operacion = tipo == "interactive" and boton.startswith(("bol:", "conf:"))
+        if _excede_limite(numero):
+            pendientes = (negocio.leer(numero) or {}).get("mensajes_en_proceso", {})
+            if mid not in pendientes:
+                await enviar_texto(numero, "Vas muy rápido 😅 Espera un momento y vuelve a escribirme.")
+                return
+        limite = _entero_env("CUOTA_DIA", 150)
+        ahora_ms = int(time.time() * 1000)
+        estado = negocio.transaccion(numero, lambda e: _admitir(e, mid, limite, procesa_operaciones or confirma_operacion, ahora_ms))
+        if estado == "dup":
+            return
+        if estado == "cuota":
+            await enviar_texto(numero, f"Llegaste al límite de {limite} mensajes de hoy 🙏 Mañana puedes seguir. "
+                                       "(Es un tope de la demo para cuidar los costos de IA.)")
+            return
 
         if tipo == "text" and texto.strip().lower() == "/reiniciar":  # volver a empezar (útil en demos)
             _log_entrada(numero, "texto", "/reiniciar")
@@ -400,7 +410,6 @@ async def procesar(m: dict[str, Any], consultar: Consultar) -> None:
             return
 
         if tipo == "text":
-            cmd = " ".join(texto.lower().split())
             if cmd in CMD_PANEL or cmd in CMD_PANEL_NUEVO:
                 await _enviar_panel(numero, revocar=cmd in CMD_PANEL_NUEVO)
                 return
@@ -412,7 +421,7 @@ async def procesar(m: dict[str, Any], consultar: Consultar) -> None:
                 await _decir(numero, AYUDA)
                 return
         if tipo == "interactive":
-            await _confirmar(numero, boton)
+            await _confirmar(numero, boton, mid=mid if estado == "procesar" else "")
             return
         if tipo not in ("text", "image", "audio"):
             await _decir(numero, "Por ahora entiendo texto, notas de voz y fotos 🙂")
@@ -431,7 +440,7 @@ async def procesar(m: dict[str, Any], consultar: Consultar) -> None:
         await seguimiento.iniciar()
         try:
             r = await consultar(texto=texto, catalogo=catalogo, fiados=fiados, media=media, perfil=perfil, seguimiento=seguimiento)
-            await _responder(numero, r, "voz" if tipo == "audio" else "foto" if tipo == "image" else "texto", texto, seguimiento)
+            await _responder(numero, r, "voz" if tipo == "audio" else "foto" if tipo == "image" else "texto", texto, seguimiento, mid=mid if estado == "procesar" else "")
         except Exception:
             await seguimiento.finalizar("error")
             raise
@@ -439,6 +448,8 @@ async def procesar(m: dict[str, Any], consultar: Consultar) -> None:
             await seguimiento.finalizar("ok")
     except Exception:  # noqa: BLE001 - el dueño siempre recibe una respuesta amable
         log.exception("Error procesando mensaje de WhatsApp")
+        if reintentar:
+            raise
         if _autorizado(numero):
             await enviar_texto(numero, "⚠️ No pude procesar tu mensaje ahora. Inténtalo de nuevo en un momento.")
 
@@ -472,11 +483,26 @@ def _reiniciar_si_vigente(est: dict[str, Any]) -> bool:
     return True
 
 
-def _admitir(est: dict[str, Any], mid: str, limite: int) -> str:
-    """Un solo paso transaccional: descarta reintentos de Meta y aplica el tope diario de la tienda."""
-    if not _marcar_visto(est, mid):
+def _admitir(est: dict[str, Any], mid: str, limite: int, procesa_operaciones: bool, ahora_ms: int) -> str:
+    if mid and mid in est["vistos"]:
         return "dup"
-    return "ok" if negocio.usar_cuota(est, limite) else "cuota"
+
+    pendientes = est["mensajes_en_proceso"]
+    vencimiento = ahora_ms - 7 * 24 * 60 * 60 * 1000
+    for clave, ts in list(pendientes.items()):
+        if ts < vencimiento:
+            pendientes.pop(clave)
+    if mid in pendientes:
+        return "procesar"
+    if not negocio.usar_cuota(est, limite):
+        _marcar_visto(est, mid)
+        return "cuota"
+
+    if mid and procesa_operaciones and est["perfil"].get("etapa") == "listo":
+        pendientes[mid] = ahora_ms
+        return "procesar"
+    _marcar_visto(est, mid)
+    return "ok"
 
 
 def _generacion_mcp(est: dict[str, Any], revocar: bool) -> int:
@@ -543,49 +569,64 @@ def _registrar_entrada(est: dict[str, Any], r: dict[str, Any], origen: str, text
     negocio.log_traza(est, r, origen)
 
 
-async def _responder(numero: str, r: dict[str, Any], origen: str, texto_in: str = "", seguimiento: Seguimiento | None = None) -> None:
-    ops, conf, bol = r.get("operaciones", []), r.get("confirmacion"), r.get("boleta")
-    # Una propuesta de boleta pendiente nunca se contabiliza antes de la elección.
+async def _responder(
+    numero: str, r: dict[str, Any], origen: str, texto_in: str = "",
+    seguimiento: Seguimiento | None = None, *, mid: str = "",
+) -> None:
+    conf, bol = r.get("confirmacion"), r.get("boleta")
+    ops = [] if bol else r.get("operaciones", [])
+    consulta = r.get("intencion") == "consulta" and not ops and not bol
+    referencia = uuid4().hex
+    opciones = conf["opciones"][:3] if conf and not bol and not consulta else []
+    pendiente = None
     if bol:
-        ops = []
-    if not ops:
-        negocio.transaccion(numero, lambda e: _registrar_entrada(e, {**r, "operaciones_guardadas": 0}, origen, texto_in))
+        pendiente = {**bol, "tipo": "boleta", "referencia": referencia}
+    elif conf and not consulta:
+        pendiente = {"tipo": "confirmacion", "accion": conf["accion"], "opciones": opciones, "referencia": referencia}
+
+    def persistir(e: dict[str, Any]) -> tuple[list[str], list[str]] | None:
+        en_proceso = e["mensajes_en_proceso"]
+        if mid and mid not in en_proceso:
+            return None
+        rechazadas: list[str] = []
+        lineas, _ = negocio.aplicar_ops(e, ops, origen, rechazadas=rechazadas) if ops else ([], [])
+        _registrar_entrada(e, {**r, "operaciones_guardadas": len(lineas)}, origen, texto_in)
+        if pendiente is not None:
+            e["pendiente"] = pendiente
+        if mid:
+            en_proceso.pop(mid)
+            _marcar_visto(e, mid)
+        return lineas, rechazadas
+
+    inicio = time.perf_counter()
+    try:
+        resultado = negocio.transaccion(numero, persistir)
+    except Exception:
         if seguimiento is not None:
-            await seguimiento.determinista("persistencia", time.perf_counter(), "omitido", "Sin operaciones comerciales que guardar")
-    if r.get("intencion") == "consulta" and not ops and not bol:
-        est = negocio.snapshot(numero)
-        pie = negocio.resumen(est)
+            await seguimiento.determinista("persistencia", inicio, "error", "Fallo al guardar operaciones")
+        raise
+    if resultado is None:
+        return
+    lineas, rechazadas = resultado
+    if seguimiento is not None:
+        await seguimiento.determinista("persistencia", inicio, "ok" if lineas else "omitido",
+                                        "Operaciones comerciales procesadas" if lineas else "Sin operaciones comerciales guardadas")
+    if consulta:
+        pie = negocio.resumen(negocio.snapshot(numero))
         await _decir(numero, (r.get("respuesta") + "\n\n" if r.get("respuesta") else "") + pie)
         return
     partes: list[str] = []
+    if lineas:
+        partes.append((r.get("respuesta") or "✅ Listo, ya lo anoté:") + "\n" + "\n".join(lineas))
+    partes.extend(rechazadas)
     if ops:
-        inicio = time.perf_counter()
-        def persistir(e: dict[str, Any]) -> tuple[list[str], list[str]]:
-            rechazadas: list[str] = []
-            lineas, _ = negocio.aplicar_ops(e, ops, origen, rechazadas=rechazadas)
-            _registrar_entrada(e, {**r, "operaciones_guardadas": len(lineas)}, origen, texto_in)
-            return lineas, rechazadas
-
-        try:
-            lineas, rechazadas = negocio.transaccion(numero, persistir)
-        except Exception:
-            if seguimiento is not None:
-                await seguimiento.determinista("persistencia", inicio, "error", "Fallo al guardar operaciones")
-            raise
-        if seguimiento is not None:
-            await seguimiento.determinista("persistencia", inicio, "ok" if lineas else "omitido",
-                                            "Operaciones comerciales procesadas" if lineas else "Sin operaciones comerciales guardadas")
-        if lineas:
-            partes.append((r.get("respuesta") or "✅ Listo, ya lo anoté:") + "\n" + "\n".join(lineas))
-        partes.extend(rechazadas)
         est = negocio.snapshot(numero)
-        for a in est["alertas"][: len(ops)]:
-            if time.time() * 1000 - a["ts"] < 5000:
-                partes.append(f"⚠️ {a['texto']}")
+        for alerta in est["alertas"][: len(ops)]:
+            if time.time() * 1000 - alerta["ts"] < 5000:
+                partes.append(f"⚠️ {alerta['texto']}")
     if partes:
         await _decir(numero, "\n\n".join(dict.fromkeys(partes)))
     if bol:
-        referencia = _guardar_pendiente(numero, "boleta", bol)
         sug = {"compra": "una *compra de mercadería*", "gasto": "un *gasto del negocio*", "venta": "una *venta tuya*"}[bol["sugerencia"]]
         det = f"\n{bol['resumen']}" if bol.get("resumen") else ""
         await _decir_botones(
@@ -594,8 +635,6 @@ async def _responder(numero: str, r: dict[str, Any], origen: str, texto_in: str 
             f"Creo que es {sug}. ¿Cómo la registro?",
             [(f"bol:{referencia}:{eleccion}", titulo) for eleccion, titulo in BOTONES_BOLETA.items()])
     elif conf:
-        opciones = conf["opciones"][:3]  # Solo se pueden mostrar tres botones en WhatsApp.
-        referencia = _guardar_pendiente(numero, "confirmacion", {"accion": conf["accion"], "opciones": opciones})
         await _decir_botones(numero, conf["pregunta"], [(f"conf:{referencia}:{i}", o["etiqueta"]) for i, o in enumerate(opciones)])
     elif not partes:
         await _decir(numero, (r.get("respuesta") or "No encontré ventas, gastos ni fiados en tu mensaje.")
@@ -603,13 +642,6 @@ async def _responder(numero: str, r: dict[str, Any], origen: str, texto_in: str 
 
 
 BOTONES_BOLETA = {"compra": "Compra (stock)", "gasto": "Gasto del negocio", "venta": "Fue una venta"}
-
-
-def _guardar_pendiente(numero: str, tipo: str, datos: dict[str, Any]) -> str:
-    referencia = uuid4().hex
-    pendiente = {**datos, "tipo": tipo, "referencia": referencia}
-    negocio.transaccion(numero, lambda e: e.__setitem__("pendiente", pendiente))
-    return referencia
 
 
 def _ops_boleta(p: dict[str, Any], eleccion: str) -> list[dict[str, Any]]:
@@ -625,7 +657,7 @@ def _ops_boleta(p: dict[str, Any], eleccion: str) -> list[dict[str, Any]]:
     return [{"tipo": "gasto", "concepto": comercio[:60], "monto": total}]
 
 
-async def _confirmar(numero: str, boton_id: str) -> None:
+async def _confirmar(numero: str, boton_id: str, *, mid: str = "") -> None:
     if boton_id.startswith("fn:"):
         partes = boton_id.split(":", 2)
         if len(partes) == 3 and partes[1] in ("ok", "no"):
@@ -638,11 +670,9 @@ async def _confirmar(numero: str, boton_id: str) -> None:
     es_boleta = prefijo == "bol"
     tipo = "boleta" if es_boleta else "confirmacion"
     aviso = "Esa boleta ya no está pendiente." if es_boleta else "Esa confirmación ya no está vigente."
-    if not re.fullmatch(r"[0-9a-f]{32}", referencia) or not eleccion:
-        await _decir(numero, aviso)
-        return
-
     def resolver(e: dict[str, Any]) -> str:
+        if not re.fullmatch(r"[0-9a-f]{32}", referencia) or not eleccion:
+            return aviso
         p = e.get("pendiente")
         if not isinstance(p, dict) or p.get("tipo") != tipo or p.get("referencia") != referencia:
             return aviso
@@ -669,4 +699,15 @@ async def _confirmar(numero: str, boton_id: str) -> None:
         exito = "✅ Registrado:" if es_boleta else "✅ Confirmado:"
         return exito + "\n" + "\n".join(lineas) if lineas else aviso
 
-    await _decir(numero, negocio.transaccion(numero, resolver))
+    def completar(e: dict[str, Any]) -> str | None:
+        if mid and mid not in e["mensajes_en_proceso"]:
+            return None
+        respuesta = resolver(e)
+        if mid:
+            e["mensajes_en_proceso"].pop(mid)
+            _marcar_visto(e, mid)
+        return respuesta
+
+    respuesta = negocio.transaccion(numero, completar)
+    if respuesta is not None:
+        await _decir(numero, respuesta)
