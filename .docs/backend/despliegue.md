@@ -3,7 +3,7 @@
 ## Arquitectura
 
 - Backend: FastAPI y Google ADK en Cloud Run.
-- Frontend: React y Bun en Firebase Hosting.
+- Frontend: React, Vite y npm en Firebase Hosting.
 - Persistencia: Firestore Native.
 - Procesamiento asincrono: Cloud Tasks.
 - Inteligencia artificial: Vertex AI.
@@ -34,11 +34,9 @@ Las dependencias se instalan desde uv.lock.
 
 ## Comunicacion con React
 
-El cliente del frontend debe utilizar VITE_API_BASE_URL
-para identificar la URL base de Cloud Run en produccion.
+Configura `VITE_API_BASE_URL` con el origen HTTPS de Cloud Run antes de ejecutar `npm run build` en `frontend-next/`. Publica `dist/` y configura las rutas de la SPA para servir `index.html` en enlaces directos como `/panel`.
 
-En desarrollo, Vite puede usar el proxy /api hacia
-http://localhost:8080.
+En desarrollo, deja `VITE_API_BASE_URL` vacío. Vite usa el proxy `/api` hacia `http://127.0.0.1:8000` por defecto. Para otro puerto, configura `GEMMYPE_API_PORT` en el entorno del frontend.
 
 El backend debe configurar CORS_ORIGINS con los origenes
 exactos autorizados de Firebase Hosting.

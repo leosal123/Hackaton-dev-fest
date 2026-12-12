@@ -11,7 +11,7 @@ El objeto tiene exactamente estas claves: `nombre`, `descripcion`, `input_schema
 - `input_schema`: objeto cerrado (`additionalProperties: false`), como máximo 8 propiedades, cada una `{type}` con tipo `string`, `number` o `integer`.
 - `plan`: de 1 a 10 pasos `{primitiva, args}`. Solo el primer paso elige `fuente`: `inventario`, `movimientos` o `fiados`.
 
-Un argumento del usuario entra como `{"$": "nombre_de_la_propiedad"}`. No hay `eval`.
+Un argumento del usuario entra como `{"$": "nombre_de_la_propiedad"}`. Los argumentos numéricos deben ser finitos y estar entre −1 000 000 y 1 000 000. No hay `eval`.
 
 ## Primitivas
 
@@ -27,7 +27,7 @@ Un argumento del usuario entra como `{"$": "nombre_de_la_propiedad"}`. No hay `e
 
 Campos permitidos: `clave`, `nombre`, `unidad`, `precio`, `stock`, `costo`, `minimo`, `tipo`, `descripcion`, `monto`, `margen`, `producto`, `cantidad`, `cliente`, `ts`, `grupo`, `total`.
 
-Una primitiva desconocida, un intento de escritura o un paso de más se rechaza al validar. Durante la ejecución, más de 500 filas o más de 1 segundo entre pasos (medido con `time.monotonic`) también se rechaza.
+Una primitiva desconocida, un intento de escritura o un paso de más se rechaza al validar. Solo se proyecta la fuente elegida; si supera 500 filas se rechaza antes de proyectarla. El presupuesto de 1 segundo incluye la proyección y se comprueba antes de cada paso y después del último, sin interrumpir una primitiva a mitad de ejecución.
 
 ## Estados y cupos
 
@@ -42,8 +42,8 @@ Como máximo 20 funciones no archivadas y 10 propuestas por día. `/reiniciar` b
 ## Aprobación
 
 1. El cliente llama a `proponer_funcion(descripcion)`.
-2. El constructor (puerto `usar_constructor`; por defecto Gemini) devuelve JSON. Si no es una spec válida, el dueño ve «No pude armar una función válida» y no se guarda nada.
-3. Si es válida, queda en `propuesta` y WhatsApp manda botones `fn:ok:<8 hex>` y `fn:no:<8 hex>`. No usa el hueco `pendiente` de las boletas.
+2. El constructor (puerto `usar_constructor`; por defecto Gemini) devuelve JSON. Si la spec no es válida, la construcción falla o se cancela antes de guardar, no queda una propuesta y se devuelve la reserva al día en que se tomó.
+3. Si es válida, queda en `propuesta` y WhatsApp manda el texto completo, los nombres de los pasos y los botones `fn:ok:<8 hex>` y `fn:no:<8 hex>`. Si no se confirma la entrega, MCP devuelve el ID y avisa que no se pudo confirmar; la propuesta sigue pendiente. No usa el hueco `pendiente` de las boletas. La descripción no se ejecuta: el dueño la ve antes de que pase a ser la descripción de la tool.
 4. Aprobar la pasa a `activa` y sube `funciones_rev`. Rechazar la archiva.
 
 El panel puede llamar al mismo servicio `resolver_aprobacion`. La pantalla de aprobación del panel es de la fase B4.

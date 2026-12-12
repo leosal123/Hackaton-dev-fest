@@ -50,11 +50,19 @@ Prompts: `cierre_de_caja`, `reponer_stock`, `cobrar_fiados`. Llevan los números
 
 Las listas usan cache hint `private`. `tools/list` utiliza `ttl_ms=0` para consultar siempre las herramientas vigentes de cada tienda. No hay caché de proceso por URI: la misma `tienda://inventario` no se comparte entre tiendas. Las tools `custom_*` se arman en cada request.
 
+## Protección de recursos
+
+- El cuerpo de una petición MCP no puede superar 1 MiB, incluso si llega fragmentado.
+- Una tienda reserva su cupo diario antes de llamar a Gemini. Solo las primeras 10 propuestas del día alcanzan el modelo; un fallo, una spec inválida o un timeout devuelve el cupo.
+- El constructor tiene un timeout de 15 segundos.
+- Una función custom rechaza una fuente de más de 500 filas antes de copiarla y comprueba el límite de 1 segundo entre pasos.
+- El almacén JSON usa un archivo temporal único por proceso e hilo y reintenta reemplazos bloqueados de forma transitoria por Windows.
+
 ## Límites conocidos
 
 - El prototipo usa un bearer por tienda, no OAuth 2.1.
 - `server/discover` anuncia `2026-07-28` y `serverInfo` GemMype. El cliente en memoria del SDK no pasa por el HTTP, así que el 401 se prueba contra la app montada.
-- La prueba con Cloudflare Tunnel, MCP Inspector y `claude mcp add` no se ejecutó en este entorno. El procedimiento está en [tunel-local.md](tunel-local.md).
+- Las funciones custom aparecen en `tools/list` tras la aprobación del dueño. El procedimiento de validación externa está en [tunel-local.md](tunel-local.md).
 
 
 ## Integración con los planes A4, A5 y A6

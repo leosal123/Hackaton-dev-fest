@@ -30,7 +30,7 @@ describe('breakpoints', () => {
 describe('movimiento', () => {
   it('prefers-reduced-motion anula todas las duraciones', () => {
     const duraciones = [...tokens.matchAll(/--(dur-\d):\s*\d+ms/g)].map(([, nombre]) => nombre)
-    const bloque = /@media \(prefers-reduced-motion: reduce\)\s*{([\s\S]*?)\r?\n}\r?\n/.exec(tokens)?.[1] ?? ''
+    const bloque = /@media \(prefers-reduced-motion: reduce\)\s*{([\s\S]*?)\r?\n}(?:\r?\n|$)/.exec(tokens)?.[1] ?? ''
     expect(duraciones.length).toBeGreaterThan(0)
     for (const nombre of duraciones) expect(bloque).toMatch(new RegExp(`--${nombre}:\\s*0\\.01ms`))
   })

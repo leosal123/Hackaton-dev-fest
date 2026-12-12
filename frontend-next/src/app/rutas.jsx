@@ -1,10 +1,15 @@
-import { Navigate } from 'react-router'
+import { Navigate, useLocation } from 'react-router'
 import { Cargando } from './Cargando.jsx'
 import { Layout } from './Layout.jsx'
 import { NoEncontrada } from './NoEncontrada.jsx'
 import { PantallaError } from './PantallaError.jsx'
 
 const muestra = import.meta.env.DEV ? [{ path: 'dev/muestra', lazy: () => import('../dev/Muestra.jsx') }] : []
+
+function PanelAnterior() {
+  const { search } = useLocation()
+  return <Navigate to={{ pathname: '/panel', search }} replace />
+}
 
 export const rutas = [
   {
@@ -25,7 +30,7 @@ export const rutas = [
           { path: 'tiendas', lazy: () => import('../features/tiendas/TiendasPage.jsx') },
           { path: 'agentes', lazy: () => import('../features/agentes/AgentesPage.jsx') },
           { path: 'simulador', lazy: () => import('../features/simulador/SimuladorPage.jsx') },
-          { path: 'panel.html', Component: () => <Navigate to="/panel" replace /> },
+          { path: 'panel.html', Component: PanelAnterior },
           ...muestra,
           { path: '*', Component: NoEncontrada },
         ],

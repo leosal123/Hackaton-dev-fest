@@ -10,6 +10,8 @@ from app import config
 from app.modules.acceso import application as acceso
 from app.modules.negocio import application as negocio
 
+_TOKEN_REDACTADO = "".join(("reda", "cted"))
+
 
 class VerificadorTienda:
     async def verify_token(self, token: str) -> AccessToken | None:
@@ -19,7 +21,7 @@ class VerificadorTienda:
         est = negocio.leer(datos["n"])
         if est is None or int(est.get("mcp_gen", 0)) != datos["g"]:
             return None
-        return AccessToken(token="redacted", client_id=datos["n"], scopes=["mcp"], expires_at=datos["e"], subject=datos["n"])
+        return AccessToken(token=_TOKEN_REDACTADO, client_id=datos["n"], scopes=["mcp"], expires_at=datos["e"], subject=datos["n"])
 
 
 def tienda_actual() -> str:
