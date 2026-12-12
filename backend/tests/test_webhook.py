@@ -9,10 +9,10 @@ import types as T
 import pytest
 from conftest import CABECERA_ADMIN, CLAVE_PANEL, NUMERO
 
-import agente
 import panel_api
 import whatsapp
 from app.modules.acceso import application as acceso
+from app.modules.agentes import application as agente
 from app.modules.negocio import application as negocio
 
 N = NUMERO

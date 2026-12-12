@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import re
 import time
 from typing import Any
@@ -20,9 +19,14 @@ from fastapi import HTTPException
 from google import genai
 from google.genai import types
 
+from app import config
+from app.modules.agentes.domain.contratos import MensajeRespuesta
+
+__all__ = ["HERRAMIENTAS", "MODELO", "MensajeRespuesta", "consultar_gemini", "validar"]
+
 log = logging.getLogger("gemmype.agente")
 
-MODELO = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+MODELO = config.ajustes().gemini_model
 
 _cliente: genai.Client | None = None
 
@@ -30,7 +34,7 @@ _cliente: genai.Client | None = None
 def cliente() -> genai.Client:
     global _cliente
     if _cliente is None:
-        if not os.getenv("GEMINI_API_KEY"):
+        if not config.ajustes().gemini_api_key.get_secret_value():
             raise HTTPException(503, "Falta GEMINI_API_KEY en el entorno del backend.")
         _cliente = genai.Client()  # lee GEMINI_API_KEY del entorno
     return _cliente

@@ -40,7 +40,7 @@ import contratos  # noqa: E402
 import eventos  # noqa: E402
 import panel_api  # noqa: E402
 import whatsapp  # noqa: E402
-from agente import MODELO, consultar_gemini  # noqa: E402
+from app.modules.agentes.application import MODELO, consultar_gemini  # noqa: E402
 
 MAX_BYTES = 6 * 1024 * 1024  # 6 MB: el cliente ya comprime las fotos a ~150 KB
 MAX_TEXTO = 1000

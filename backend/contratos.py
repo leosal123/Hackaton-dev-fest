@@ -4,6 +4,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, StringConstraints, field_validator
 
+from app.modules.agentes.domain.contratos import MensajeRespuesta  # noqa: F401
+
 ClaveIdempotencia = Annotated[str, StringConstraints(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
 
 
@@ -11,55 +13,6 @@ class SaludRespuesta(BaseModel):
     ok: bool
     gemini: bool
     modelo: str
-
-
-class LlamadaModelo(BaseModel):
-    nombre: str
-    args: dict[str, Any]
-
-
-class AccionConfirmacion(BaseModel):
-    tipo: str
-    cantidad: int
-    cliente: str | None
-
-
-class OpcionConfirmacion(BaseModel):
-    etiqueta: str
-    producto: str
-
-
-class Confirmacion(BaseModel):
-    pregunta: str
-    accion: AccionConfirmacion
-    opciones: list[OpcionConfirmacion]
-
-
-class ItemBoleta(BaseModel):
-    producto: str
-    cantidad: int
-    costo_unit: float | None = None
-
-
-class Boleta(BaseModel):
-    comercio: str
-    total: float
-    resumen: str
-    sugerencia: str
-    items: list[ItemBoleta]
-
-
-class MensajeRespuesta(BaseModel):
-    respuesta: str
-    intencion: str
-    transcripcion: str
-    confirmacion: Confirmacion | None
-    boleta: Boleta | None
-    operaciones: list[dict[str, Any]]
-    descartadas: list[str]
-    llamadas: list[LlamadaModelo]
-    modelo: str
-    ms: int
 
 
 class PerfilVista(BaseModel):
