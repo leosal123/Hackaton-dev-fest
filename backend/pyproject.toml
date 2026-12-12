@@ -40,3 +40,166 @@ select = ["E", "F", "I", "B", "UP"]
 "app/modules/agentes/application.py" = ["E741"]
 "app/main.py" = ["B008", "B904"]
 "app/modules/whatsapp/application.py" = ["B904", "UP035"]
+
+[tool.importlinter]
+root_package = "app"
+
+[[tool.importlinter.contracts]]
+name = "Capas de cada módulo: application > infrastructure > domain"
+type = "layers"
+layers = ["application", "(infrastructure)", "(domain)"]
+containers = [
+    "app.modules.acceso",
+    "app.modules.agentes",
+    "app.modules.negocio",
+    "app.modules.panel",
+    "app.modules.trazas",
+    "app.modules.whatsapp",
+]
+
+[[tool.importlinter.contracts]]
+name = "Orden entre módulos, sin ciclos"
+type = "layers"
+layers = [
+    "app.main",
+    "app.modules.whatsapp | app.modules.panel",
+    "app.modules.agentes",
+    "app.modules.trazas",
+    "app.modules.negocio | app.modules.acceso",
+]
+
+[[tool.importlinter.contracts]]
+name = "Otros módulos solo importan acceso.application"
+type = "forbidden"
+source_modules = [
+    "app.main",
+    "app.modules.agentes",
+    "app.modules.negocio",
+    "app.modules.panel",
+    "app.modules.trazas",
+    "app.modules.whatsapp",
+]
+forbidden_modules = [
+    "app.modules.acceso",
+]
+ignore_imports = [
+    "app.** -> app.modules.acceso.application",
+]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+name = "Otros módulos solo importan agentes.application"
+type = "forbidden"
+source_modules = [
+    "app.main",
+    "app.modules.acceso",
+    "app.modules.negocio",
+    "app.modules.panel",
+    "app.modules.trazas",
+    "app.modules.whatsapp",
+]
+forbidden_modules = [
+    "app.modules.agentes",
+]
+ignore_imports = [
+    "app.** -> app.modules.agentes.application",
+]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+name = "Otros módulos solo importan negocio.application"
+type = "forbidden"
+source_modules = [
+    "app.main",
+    "app.modules.acceso",
+    "app.modules.agentes",
+    "app.modules.panel",
+    "app.modules.trazas",
+    "app.modules.whatsapp",
+]
+forbidden_modules = [
+    "app.modules.negocio",
+]
+ignore_imports = [
+    "app.** -> app.modules.negocio.application",
+]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+name = "Otros módulos solo importan panel.application"
+type = "forbidden"
+source_modules = [
+    "app.main",
+    "app.modules.acceso",
+    "app.modules.agentes",
+    "app.modules.negocio",
+    "app.modules.trazas",
+    "app.modules.whatsapp",
+]
+forbidden_modules = [
+    "app.modules.panel",
+]
+ignore_imports = [
+    "app.** -> app.modules.panel.application",
+]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+name = "Otros módulos solo importan trazas.application"
+type = "forbidden"
+source_modules = [
+    "app.main",
+    "app.modules.acceso",
+    "app.modules.agentes",
+    "app.modules.negocio",
+    "app.modules.panel",
+    "app.modules.whatsapp",
+]
+forbidden_modules = [
+    "app.modules.trazas",
+]
+ignore_imports = [
+    "app.** -> app.modules.trazas.application",
+]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+name = "Otros módulos solo importan whatsapp.application"
+type = "forbidden"
+source_modules = [
+    "app.main",
+    "app.modules.acceso",
+    "app.modules.agentes",
+    "app.modules.negocio",
+    "app.modules.panel",
+    "app.modules.trazas",
+]
+forbidden_modules = [
+    "app.modules.whatsapp",
+]
+ignore_imports = [
+    "app.** -> app.modules.whatsapp.application",
+]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+name = "shared y config no dependen de los módulos ni de main"
+type = "forbidden"
+source_modules = [
+    "app.shared",
+    "app.config",
+]
+forbidden_modules = [
+    "app.modules",
+    "app.main",
+]
+
+[[tool.importlinter.contracts]]
+name = "Los módulos no importan main"
+type = "forbidden"
+source_modules = [
+    "app.modules",
+]
+forbidden_modules = [
+    "app.main",
+]
