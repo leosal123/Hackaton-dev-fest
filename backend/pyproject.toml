@@ -7,6 +7,7 @@ dependencies = [
     "uvicorn[standard]>=0.30",
     "python-multipart>=0.0.9",
     "google-genai>=1.20",
+    "google-adk==1.26.0",
     "google-cloud-firestore>=2.19",
     "python-dotenv>=1.0",
     "httpx>=0.27",
@@ -37,7 +38,7 @@ extend-exclude = ["data"]
 select = ["E", "F", "I", "B", "UP"]
 
 [tool.ruff.lint.per-file-ignores]
-"app/modules/agentes/application.py" = ["E741"]
+"app/modules/agentes/infrastructure/herramientas.py" = ["E741"]
 "app/main.py" = ["B008", "B904"]
 "app/modules/whatsapp/application.py" = ["B904", "UP035"]
 

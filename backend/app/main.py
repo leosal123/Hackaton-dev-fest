@@ -29,7 +29,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app import config
-from app.modules.agentes.application import MODELO, MensajeRespuesta, consultar_gemini
+from app.modules.agentes.application import MODELO, MensajeRespuesta, consultar_gemini, gemini_disponible
 from app.modules.panel import application as panel
 from app.modules.trazas.application import agregar_componentes
 from app.modules.whatsapp import application as whatsapp
@@ -75,7 +75,7 @@ async def cabeceras_seguridad(request: Request, call_next: Any) -> Any:
 
 @app.get("/api/salud", response_model=SaludRespuesta)
 def salud() -> dict[str, Any]:
-    return {"ok": True, "gemini": bool(config.ajustes().gemini_api_key.get_secret_value()), "modelo": MODELO}
+    return {"ok": True, "gemini": gemini_disponible(), "modelo": MODELO}
 
 
 @app.post("/api/mensaje", response_model=MensajeRespuesta, response_model_exclude_unset=True)

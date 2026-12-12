@@ -19,6 +19,11 @@ class Ajustes(BaseSettings):
     enable_demo_api: str = "0"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_model_percepcion: str = "gemini-3.5-flash"
+    gemini_model_orquestador: str = ""
+    google_genai_use_vertexai: bool = False
+    google_cloud_project: str = ""
+    google_cloud_location: str = ""
     whatsapp_api_version: str = "v22.0"
     whatsapp_verify_token: SecretStr = SecretStr("")
     whatsapp_access_token: SecretStr = SecretStr("")

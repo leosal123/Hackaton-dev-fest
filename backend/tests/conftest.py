@@ -83,7 +83,7 @@ class GeminiFalso:
         self.respuestas = []
         self.perfil = None
 
-    async def __call__(self, texto, catalogo, fiados, media=None, perfil=None):
+    async def __call__(self, texto, catalogo, fiados, media=None, perfil=None, seguimiento=None):
         self.perfil = perfil
         return self.respuestas.pop(0)
 
