@@ -28,6 +28,7 @@ ENTORNO = {
     "PANEL_CLAVE": CLAVE_PANEL,
     "PANEL_SECRETO": "secreto-de-panel-muy-largo-123456",
     "PUBLIC_URL": "https://demo.example.run.app",
+    "PANEL_PUBLIC_URL": "https://frontend.example.invalid/",
     "CUOTA_DIA": "40",
     "GEMMYPE_COLA": "inline",
     "K_SERVICE": "",

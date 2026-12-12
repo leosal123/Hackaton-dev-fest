@@ -136,7 +136,7 @@ def test_enlace_personal_al_panel_con_token_firmado(tienda_cafe, chat, enviados,
     enviados.clear()
     chat.texto("panel")
     msg = enviados[-1][1]
-    assert "https://demo.example.run.app/panel.html#t=" in msg, msg
+    assert "https://frontend.example.invalid/#t=" in msg, msg
     tok = msg.split("#t=")[1].split()[0]
     d = acceso.leer_token(tok)
     assert d and d["n"] == N and d["g"] == 0, d
@@ -237,3 +237,19 @@ def test_registro_abierto_solo_si_esta_activado_y_con_tope(tienda_simulada, chat
     assert not enviados, "debe respetar el tope de tiendas"
     chat.post_de("51922222222", type="text", text={"body": "algo"})
     assert enviados  # el ya registrado sigue pudiendo escribir
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["", "http://frontend.example.invalid", "https://example.invalid/#otro"]
+)
+def test_panel_no_revoca_si_url_invalida(
+    tienda_cafe, chat, enviados, monkeypatch, url
+):
+    monkeypatch.setenv("PANEL_PUBLIC_URL", url)
+    anterior = negocio.leer(N)["panel_gen"]
+
+    chat.texto("panel nuevo")
+
+    assert negocio.leer(N)["panel_gen"] == anterior
+    assert "#t=" not in enviados[-1][1]

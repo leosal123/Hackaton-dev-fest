@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from urllib.parse import SplitResult, urlsplit
 
 from dotenv import load_dotenv
 from pydantic import SecretStr
@@ -15,7 +16,7 @@ class Ajustes(BaseSettings):
     gemmype_data: Path = RUTA_ESTADO_POR_DEFECTO
     gemmype_store: str = "archivo"
     tz_offset_horas: str = "-5"
-    cors_origins: str = "http://localhost:8000,http://127.0.0.1:8000,http://localhost:5173"
+    cors_origins: str = "http://localhost:8000,http://127.0.0.1:8000,http://localhost:5173,http://127.0.0.1:5173"
     enable_demo_api: str = "0"
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = "gemini-3.5-flash-lite"
@@ -37,6 +38,7 @@ class Ajustes(BaseSettings):
     whatsapp_allowed_numbers: str = ""
     meta_app_secret: SecretStr = SecretStr("")
     public_url: str = ""
+    panel_public_url: str = ""
     registro_abierto: str = ""
     max_tiendas: str = "50"
     cuota_dia: str = "150"
@@ -47,3 +49,65 @@ class Ajustes(BaseSettings):
 
 def ajustes() -> Ajustes:
     return Ajustes()
+
+
+def _url_http(valor: str) -> SplitResult | None:
+    """Valida una URL HTTP sin credenciales, query ni fragmento."""
+    if not valor or any(c.isspace() for c in valor):
+        return None
+    if any(c in valor for c in ("*", "?", "#", "\\")):
+        return None
+
+    try:
+        url = urlsplit(valor)
+        puerto = url.port
+    except ValueError:
+        return None
+
+    if (
+        url.scheme not in ("http", "https")
+        or not url.hostname
+        or url.username is not None
+        or url.password is not None
+        or puerto == 0
+    ):
+        return None
+
+    return url
+
+
+def origenes_cors(valor: str) -> list[str]:
+    """Allowlist explicita de origenes del navegador."""
+    resultado = []
+
+    for entrada in valor.split(","):
+        entrada = entrada.strip()
+
+        if not entrada:
+            continue
+
+        url = _url_http(entrada)
+
+        if url is None or url.path not in ("", "/"):
+            raise ValueError(
+                "CORS_ORIGINS debe contener origenes HTTP(S) "
+                "sin comodines, rutas ni credenciales"
+            )
+
+        origen = f"{url.scheme}://{url.netloc}"
+
+        if origen not in resultado:
+            resultado.append(origen)
+
+    return resultado
+
+
+def url_panel_publica(valor: str) -> str | None:
+    """URL HTTPS del frontend al que se envia el enlace personal."""
+    valor = valor.strip()
+    url = _url_http(valor)
+
+    if url is None or url.scheme != "https":
+        return None
+
+    return valor
