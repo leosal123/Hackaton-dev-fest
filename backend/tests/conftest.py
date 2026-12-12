@@ -29,6 +29,8 @@ ENTORNO = {
     "PANEL_SECRETO": "secreto-de-panel-muy-largo-123456",
     "PUBLIC_URL": "https://demo.example.run.app",
     "CUOTA_DIA": "40",
+    "GEMMYPE_COLA": "inline",
+    "K_SERVICE": "",
 }
 VARIABLES_AUSENTES = ("ENABLE_DEMO_API", "REGISTRO_ABIERTO", "MAX_TIENDAS", "PANEL_NUMERO", "GEMMYPE_STORE")
 

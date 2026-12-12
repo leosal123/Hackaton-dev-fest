@@ -26,9 +26,9 @@ class Medicion:
 
 
 class Seguimiento:
-    def __init__(self, tienda: str | None = None) -> None:
+    def __init__(self, tienda: str | None = None, id_ejecucion: str | None = None) -> None:
         self.tienda = tienda
-        self.id = uuid4().hex
+        self.id = id_ejecucion or uuid4().hex
         self.inicio = time.perf_counter()
         self.numero = 0
         self.activos: dict[str, Medicion] = {}
