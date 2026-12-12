@@ -86,6 +86,8 @@ npm run dev
 
 Abre http://localhost:5173. La entrada del panel está en `/entrar` y el simulador en `/simulador`.
 
+El fragmento `#t=` o `#k=` se guarda en `sessionStorage` y se quita de la URL. Un 401, o un 404 al leer el panel, las tiendas o los eventos, borra la credencial y la caché. Un 429 muestra un aviso y no cierra la sesión. La caché de TanStack Query usa una clave derivada del hash de la credencial, se revalida al volver a la pestaña y hace polling solo cuando el flujo SSE de `/api/panel/eventos` no está conectado.
+
 ### Pruebas
 
 Desde `backend/`, ejecuta `uv run --locked pytest`, `uv run --locked ruff check .` y `uv run --locked lint-imports`. Desde `frontend-next/`, ejecuta `npm run lint`, `npm test` y `npm run build`.

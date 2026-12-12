@@ -1,24 +1,40 @@
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
-import { SesionProvider } from '../shared/sesion/SesionContext.jsx'
-import { persister, queryClient } from './query-client.js'
+import { useMemo } from 'react'
+import { SesionProvider, useSesion } from '../shared/sesion/SesionContext.jsx'
+import { crearPersister, queryClient } from './query-client.js'
 
-const borrarCache = () => {
+const borrarCache = (clave) => {
   queryClient.clear()
-  persister.removeClient()
+  try {
+    if (clave) sessionStorage.removeItem(clave)
+    sessionStorage.removeItem('gemmype:cache')
+  } catch {
+    return
+  }
 }
 
-export function Providers({ children }) {
+function CacheDeSesion({ children }) {
+  const { huella } = useSesion()
+  const persister = useMemo(() => crearPersister(huella), [huella])
   return (
     <PersistQueryClientProvider
       client={queryClient}
       persistOptions={{
         persister,
         maxAge: 30 * 60_000,
-        buster: 'v1',
+        buster: huella ?? 'anon',
         dehydrateOptions: { shouldDehydrateQuery: (q) => q.state.status === 'success' && q.queryKey[0] !== 'salud' },
       }}
     >
-      <SesionProvider alSalir={borrarCache}>{children}</SesionProvider>
+      {children}
     </PersistQueryClientProvider>
+  )
+}
+
+export function Providers({ children }) {
+  return (
+    <SesionProvider alSalir={borrarCache}>
+      <CacheDeSesion>{children}</CacheDeSesion>
+    </SesionProvider>
   )
 }
