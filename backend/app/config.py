@@ -32,6 +32,8 @@ class Ajustes(BaseSettings):
     panel_clave: SecretStr = SecretStr("")
     panel_secreto: SecretStr = SecretStr("")
     panel_numero: str = ""
+    mcp_allowed_hosts: str = "localhost:*,127.0.0.1:*"
+    mcp_allowed_origins: str = "http://localhost:*,http://127.0.0.1:*"
 
 
 def ajustes() -> Ajustes:

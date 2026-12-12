@@ -11,6 +11,7 @@ dependencies = [
     "python-dotenv>=1.0",
     "httpx>=0.27",
     "pydantic-settings>=2.16",
+    "mcp==2.3.0",
 ]
 
 [dependency-groups]
@@ -55,6 +56,7 @@ containers = [
     "app.modules.panel",
     "app.modules.trazas",
     "app.modules.whatsapp",
+    "app.modules.mcp",
 ]
 
 [[tool.importlinter.contracts]]
@@ -63,6 +65,7 @@ type = "layers"
 layers = [
     "app.main",
     "app.modules.whatsapp | app.modules.panel",
+    "app.modules.mcp",
     "app.modules.agentes",
     "app.modules.trazas",
     "app.modules.negocio | app.modules.acceso",
@@ -78,6 +81,7 @@ source_modules = [
     "app.modules.panel",
     "app.modules.trazas",
     "app.modules.whatsapp",
+    "app.modules.mcp",
 ]
 forbidden_modules = [
     "app.modules.acceso",
@@ -97,6 +101,7 @@ source_modules = [
     "app.modules.panel",
     "app.modules.trazas",
     "app.modules.whatsapp",
+    "app.modules.mcp",
 ]
 forbidden_modules = [
     "app.modules.agentes",
@@ -116,6 +121,7 @@ source_modules = [
     "app.modules.panel",
     "app.modules.trazas",
     "app.modules.whatsapp",
+    "app.modules.mcp",
 ]
 forbidden_modules = [
     "app.modules.negocio",
@@ -135,6 +141,7 @@ source_modules = [
     "app.modules.negocio",
     "app.modules.trazas",
     "app.modules.whatsapp",
+    "app.modules.mcp",
 ]
 forbidden_modules = [
     "app.modules.panel",
@@ -154,6 +161,7 @@ source_modules = [
     "app.modules.negocio",
     "app.modules.panel",
     "app.modules.whatsapp",
+    "app.modules.mcp",
 ]
 forbidden_modules = [
     "app.modules.trazas",
@@ -173,6 +181,7 @@ source_modules = [
     "app.modules.negocio",
     "app.modules.panel",
     "app.modules.trazas",
+    "app.modules.mcp",
 ]
 forbidden_modules = [
     "app.modules.whatsapp",
@@ -201,5 +210,41 @@ source_modules = [
     "app.modules",
 ]
 forbidden_modules = [
+    "app.main",
+]
+
+[[tool.importlinter.contracts]]
+name = "Otros módulos solo importan mcp.application"
+type = "forbidden"
+source_modules = [
+    "app.main",
+    "app.modules.acceso",
+    "app.modules.agentes",
+    "app.modules.negocio",
+    "app.modules.panel",
+    "app.modules.trazas",
+    "app.modules.whatsapp",
+]
+forbidden_modules = [
+    "app.modules.mcp",
+]
+ignore_imports = [
+    "app.** -> app.modules.mcp.application",
+]
+unmatched_ignore_imports_alerting = "none"
+
+[[tool.importlinter.contracts]]
+name = "mcp.funciones no importa almacén ni agentes"
+type = "forbidden"
+source_modules = [
+    "app.modules.mcp.funciones",
+]
+forbidden_modules = [
+    "app.modules.negocio",
+    "app.modules.agentes",
+    "app.modules.whatsapp",
+    "app.modules.panel",
+    "app.modules.acceso",
+    "app.modules.trazas",
     "app.main",
 ]

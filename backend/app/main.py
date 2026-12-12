@@ -20,16 +20,20 @@ from __future__ import annotations
 import json
 import logging
 import posixpath
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app import config
 from app.modules.agentes.application import MODELO, MensajeRespuesta, consultar_gemini
+from app.modules.mcp import application as mcp_app
 from app.modules.panel import application as panel
 from app.modules.trazas.application import agregar_componentes
 from app.modules.whatsapp import application as whatsapp
@@ -52,7 +56,23 @@ class SaludRespuesta(BaseModel):
     modelo: str
 
 
-app = FastAPI(title="GemMype API", version="0.1.0")
+async def _avisar_funcion(numero: str, texto: str, opciones: list[tuple[str, str]]) -> None:
+    await whatsapp._decir_botones(numero, texto, opciones)
+
+
+mcp_app.configurar_notificador(_avisar_funcion)
+
+
+@asynccontextmanager
+async def _vida(_aplicacion: FastAPI) -> AsyncIterator[None]:
+    mcp_app.aplicacion_http()
+    administrador = mcp_app.session_manager()
+    administrador._has_started = False
+    async with administrador.run():
+        yield
+
+
+app = FastAPI(title="GemMype API", version="0.1.0", lifespan=_vida)
 app.add_middleware(CORSMiddleware, allow_origins=ORIGENES, allow_methods=["GET", "POST"], allow_headers=["*"])
 
 # CSP solo para el panel (index.html y privacidad.html llevan scripts inline y se romperían).
@@ -62,6 +82,12 @@ CSP_PANEL = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-in
 
 @app.middleware("http")
 async def cabeceras_seguridad(request: Request, call_next: Any) -> Any:
+    if request.url.path == "/mcp" or request.url.path.startswith("/mcp/"):
+        if not mcp_app.transporte_permitido(request.headers.get("host"), request.headers.get("origin")):
+            return JSONResponse({"error": "host_no_permitido"}, status_code=403)
+        if request.scope.get("path") == "/mcp":
+            request.scope["path"] = "/mcp/"
+            request.scope["raw_path"] = b"/mcp/"
     respuesta = await call_next(request)
     respuesta.headers["X-Content-Type-Options"] = "nosniff"
     respuesta.headers["Referrer-Policy"] = "no-referrer"
@@ -111,6 +137,7 @@ async def mensaje(
 
 app.include_router(whatsapp.crear_router(consultar_gemini))
 app.include_router(panel.router)
+app.mount("/mcp", mcp_app.aplicacion_http())
 
 _openapi_base = app.openapi
 

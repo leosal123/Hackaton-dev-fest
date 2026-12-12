@@ -32,6 +32,7 @@ from pydantic import SecretStr
 
 from app import config
 from app.modules.acceso import application as acceso
+from app.modules.mcp import application as mcp_app
 from app.modules.negocio import application as negocio
 
 log = logging.getLogger("gemmype.wa")
@@ -371,6 +372,9 @@ async def procesar(m: dict[str, Any], consultar: Consultar) -> None:
             if cmd in CMD_PANEL or cmd in CMD_PANEL_NUEVO:
                 await _enviar_panel(numero, revocar=cmd in CMD_PANEL_NUEVO)
                 return
+            if cmd in CMD_MCP or cmd in CMD_MCP_NUEVO:
+                await _enviar_mcp(numero, revocar=cmd in CMD_MCP_NUEVO)
+                return
             if cmd in CMD_AYUDA:
                 _log_entrada(numero, "texto", texto)
                 await _decir(numero, AYUDA)
@@ -400,12 +404,16 @@ async def procesar(m: dict[str, Any], consultar: Consultar) -> None:
 
 CMD_PANEL = {"panel", "/panel", "mi panel", "ver panel", "tablero"}
 CMD_PANEL_NUEVO = {"panel nuevo", "/panel nuevo", "nuevo panel"}
+CMD_MCP = {"mcp", "/mcp"}
+CMD_MCP_NUEVO = {"mcp nuevo", "/mcp nuevo", "nuevo mcp"}
 CMD_AYUDA = {"ayuda", "/ayuda", "help", "menu", "menú"}
 AYUDA = ("Así me usas 👇\n"
          "• Escríbeme como hablas: «vendí 3 aceites y fié 2 fideos a Don Pedro»\n"
          "• Mándame una *nota de voz* o una *foto* de tu boleta, cuaderno o estante\n"
          "• *panel*: tu tablero en vivo en el navegador\n"
          "• *panel nuevo*: invalida los enlaces anteriores y te da uno nuevo\n"
+         "• *mcp*: token para conectar un cliente MCP a tu tienda\n"
+         "• *mcp nuevo*: invalida los tokens MCP anteriores\n"
          "• */reiniciar*: borrar todo y empezar de cero")
 
 
@@ -428,6 +436,30 @@ def _admitir(est: dict[str, Any], mid: str, limite: int) -> str:
     if not _marcar_visto(est, mid):
         return "dup"
     return "ok" if negocio.usar_cuota(est, limite) else "cuota"
+
+
+def _generacion_mcp(est: dict[str, Any], revocar: bool) -> int:
+    est["mcp_gen"] = int(est.get("mcp_gen", 0))
+    if revocar:
+        est["mcp_gen"] += 1
+    return int(est["mcp_gen"])
+
+
+async def _enviar_mcp(numero: str, revocar: bool) -> None:
+    _log_entrada(numero, "texto", "mcp nuevo" if revocar else "mcp")
+    base = _env("PUBLIC_URL").rstrip("/")
+    if not acceso.disponible() or not base.startswith("https://"):
+        await _decir(numero, "La conexión MCP todavía no está activada en este servidor.")
+        return
+    gen = negocio.transaccion(numero, lambda e: _generacion_mcp(e, revocar))
+    token = acceso.crear_token(numero, gen, dias=30, alcance="mcp")
+    cabecera = "Listo, los tokens MCP anteriores ya no funcionan." if revocar else "Tu conexión MCP"
+    await _decir(
+        numero,
+        f"{cabecera}\nURL: {base}/mcp\nAuthorization: Bearer {token}\n\n"
+        "Vence en 30 días. Si lo compartiste, escribe *mcp nuevo*.",
+        visible="Token MCP enviado (no se muestra aquí). Vence en 30 días.",
+    )
 
 
 def _generacion(est: dict[str, Any], revocar: bool) -> int:
@@ -520,6 +552,11 @@ def _ops_boleta(p: dict[str, Any], eleccion: str) -> list[dict[str, Any]]:
 
 
 async def _confirmar(numero: str, boton_id: str) -> None:
+    if boton_id.startswith("fn:"):
+        partes = boton_id.split(":", 2)
+        if len(partes) == 3 and partes[1] in ("ok", "no"):
+            await _decir(numero, mcp_app.resolver_aprobacion(numero, partes[2], partes[1] == "ok"))
+        return
     if boton_id.startswith("bol:"):
         eleccion = boton_id.split(":", 1)[1]
 

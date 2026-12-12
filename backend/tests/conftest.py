@@ -29,6 +29,8 @@ ENTORNO = {
     "PANEL_SECRETO": "secreto-de-panel-muy-largo-123456",
     "PUBLIC_URL": "https://demo.example.run.app",
     "CUOTA_DIA": "40",
+    "MCP_ALLOWED_HOSTS": "testserver,localhost:*,127.0.0.1:*",
+    "MCP_ALLOWED_ORIGINS": "http://testserver,http://localhost:*,http://127.0.0.1:*",
 }
 VARIABLES_AUSENTES = ("ENABLE_DEMO_API", "REGISTRO_ABIERTO", "MAX_TIENDAS", "PANEL_NUMERO", "GEMMYPE_STORE")
 
@@ -134,7 +136,8 @@ def chat(cliente_webhook):
 
 @pytest.fixture
 def cliente_app(enviados):
-    return TestClient(main.app)
+    with TestClient(main.app) as cliente:
+        yield cliente
 
 
 @pytest.fixture

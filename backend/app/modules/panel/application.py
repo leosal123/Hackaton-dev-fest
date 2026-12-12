@@ -93,7 +93,7 @@ def _autenticar(request: Request, clave: str | None, token: str | None) -> tuple
         raise HTTPException(404, "No disponible")
     if token:
         datos = acceso.leer_token(token)
-        if datos:
+        if datos and datos.get("s", "panel") == "panel":
             return "dueno", datos
     if clave and admin and hmac.compare_digest(clave.encode(), admin.encode()):
         return "admin", None

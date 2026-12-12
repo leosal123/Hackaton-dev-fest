@@ -6,17 +6,17 @@ Origen: `docs/actividades.md` (12 dic 2026).
 |---|---|---|---|---|
 | [A. Monolito modular + ADK + nube](arquitectura/monolito-modular-adk.md) | 2 | `feat/modular-monolith-adk` | — (bloqueante) | En progreso (A1–A3 en `main`; A4–A7 pendientes) |
 | [B. Frontend React + Bun](frontend/migracion-react-bun.md) | 1 | `feat/react-frontend` | A2 (contrato API) | En progreso (B1 en `main`, B2 inconclusa en ronda 1; B3–B8 pendientes) |
-| [C. Servidor MCP 2026-07-28](mcp/servidor-mcp-2026-07-28.md) | 3 | `feat/mcp-server` | A3 y A4 | Sin iniciar (C1–C5 pendientes) |
+| [C. Servidor MCP 2026-07-28](mcp/servidor-mcp-2026-07-28.md) | 3 | `feat/mcp-server` | A3 | C1–C3 y docs hechas en local; C4 (túnel) pendiente |
 
 ## Estado de las actividades (consolidación de worktrees en `main`)
 - **Plan A (`feat/modular-monolith-adk` → `main`):** A1, A2 y A3 completadas y verificadas (`pytest`, `ruff`, `lint-imports`). Pendientes: A4 (ADK + Vertex AI), A5 (Cloud Tasks + SSE), A6 (despliegue GCP) y A7 (revisión final).
 - **Plan B (`feat/react-frontend` → `main` en `frontend-next/`):** B1 completada; B2 con implementación base completa y ronda 1 iniciada (tonos `fiado`/`persistencia` y `--t-xs`), inconclusa en el resto de correcciones de dictamen/accesibilidad/capturas. Pendientes: cierre de B2 ronda 1 y fases B3–B8.
-- **Plan C (`feat/mcp-server`):** sin iniciar (C1–C5 pendientes; requiere A4).
+- **Plan C (`feat/mcp-server`):** C1–C3 implementadas sobre A3, sin esperar a A4 (el constructor es un puerto Gemini). Docs en `.docs/mcp/`. Pendiente: C4 (Cloudflare Tunnel, Inspector y Claude) y el registro en Engram.
 
 ## Orden de ejecución
 1. **Plan A** hasta la fase A2. Esa fase fija el contrato API (OpenAPI, eventos SSE, comandos de escritura).
 2. Desde ahí, **Plan B** puede correr en paralelo con el resto de A.
-3. **Plan C** empieza cuando A3 y A4 están en `main`, porque usa los servicios de `negocio` y `agentes`.
+3. **Plan C** usa los servicios de `negocio` (A3). El constructor de funciones no bloquea en A4.
 4. Cada plan se aprueba por separado antes de ejecutarlo. Los agentes trabajan en worktrees y no se hace push sin autorización.
 
 ## Decisiones confirmadas
