@@ -7,10 +7,10 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import main
-import panel_api
 from app.modules.acceso import application as acceso
 from app.modules.negocio import application as negocio
 from app.modules.negocio.infrastructure import repo_json
+from app.modules.panel import application as panel_api
 from app.modules.whatsapp import application as whatsapp
 
 NUMERO = "51900000001"

@@ -11,7 +11,6 @@ En producción esto lo cubriría Firebase Auth; para la demo basta y no exige cr
 from __future__ import annotations
 
 import hmac
-import os
 import threading
 import time
 from collections import deque
@@ -20,9 +19,10 @@ from typing import Any
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 
-import contratos
+from app import config
 from app.modules.acceso import application as acceso
 from app.modules.negocio import application as negocio
+from app.modules.panel.domain import contratos
 
 router = APIRouter()
 
@@ -49,10 +49,10 @@ def _cacheado(clave: str, ttl: float, fn: Any) -> Any:
 
 
 def _numero_panel() -> str:
-    explicito = os.getenv("PANEL_NUMERO", "").strip().lstrip("+")
+    explicito = config.ajustes().panel_numero.strip().lstrip("+")
     if explicito:
         return explicito
-    permitidos = [n.strip().lstrip("+") for n in os.getenv("WHATSAPP_ALLOWED_NUMBERS", "").split(",") if n.strip()]
+    permitidos = [n.strip().lstrip("+") for n in config.ajustes().whatsapp_allowed_numbers.split(",") if n.strip()]
     return permitidos[0] if permitidos else ""
 
 
@@ -88,8 +88,7 @@ def _autenticar(request: Request, clave: str | None, token: str | None) -> tuple
     Primero se valida: un acierto nunca se bloquea (así un atacante no deja fuera a los jurados).
     Solo los fallos cuentan para el límite, por IP del cliente.
     """
-
-    admin = os.getenv("PANEL_CLAVE", "").strip()
+    admin = config.ajustes().panel_clave.get_secret_value().strip()
     if not admin and not acceso.disponible():
         raise HTTPException(404, "No disponible")
     if token:
@@ -103,7 +102,6 @@ def _autenticar(request: Request, clave: str | None, token: str | None) -> tuple
 
 
 def _vista_tienda(numero: str, est: dict[str, Any], modo: str) -> dict[str, Any]:
-
     perfil = est["perfil"]
     return {
         "vacio": False, "modo": modo, "id": acceso.id_publico(numero), "simulada": bool(est.get("demo")),
@@ -118,7 +116,6 @@ def _vista_tienda(numero: str, est: dict[str, Any], modo: str) -> dict[str, Any]
 
 
 def _numero_admin(tienda: str | None) -> str:
-
     if not tienda:
         return _numero_panel()
     lista = _cacheado("lista", 4, negocio.listar)
@@ -142,7 +139,6 @@ def _sin_cache(respuesta: Any) -> Any:
 @router.get("/api/panel", response_model=contratos.PanelRespuesta)
 def panel(request: Request, tienda: str | None = None, x_panel_clave: str | None = Header(None),
           x_panel_token: str | None = Header(None)) -> Any:
-
     modo, tok = _autenticar(request, x_panel_clave, x_panel_token)
     if modo == "dueno" and tok:
         numero = tok["n"]
@@ -167,9 +163,9 @@ def tiendas(request: Request, x_panel_clave: str | None = Header(None)) -> Any:
         "totales": {"tiendas": len(fichas), "simuladas": sum(1 for f in fichas if f["simulada"]),
                     "ventas_hoy": round(sum(f["kpis"]["ventas"] for f in fichas), 2),
                     "movimientos": sum(f["movimientos"] for f in fichas)},
-        "config": {"registro_abierto": os.getenv("REGISTRO_ABIERTO", "0") == "1",
-                   "cuota_dia": int(os.getenv("CUOTA_DIA", "150") or 150),
-                   "max_tiendas": int(os.getenv("MAX_TIENDAS", "50") or 50)},
+        "config": {"registro_abierto": config.ajustes().registro_abierto == "1",
+                   "cuota_dia": int(config.ajustes().cuota_dia or 150),
+                   "max_tiendas": int(config.ajustes().max_tiendas or 50)},
         "ahora": int(time.time() * 1000)})
 
 
@@ -188,7 +184,6 @@ RESPUESTAS_COMANDO = {
 @router.post("/api/panel/comandos", response_model=contratos.PanelTienda, responses=RESPUESTAS_COMANDO)
 def comandos(comando: contratos.Comando, tienda: str | None = None,
              sesion: tuple[str, dict[str, Any] | None] = Depends(_sesion)) -> Any:
-
     modo, tok = sesion
     numero = tok["n"] if modo == "dueno" and tok else _numero_admin(tienda)
     if not numero or negocio.leer(numero) is None:
