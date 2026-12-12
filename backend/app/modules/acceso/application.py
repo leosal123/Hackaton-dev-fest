@@ -19,6 +19,10 @@ from typing import Any
 from app import config
 
 
+class SecretoNoConfigurado(Exception):
+    pass
+
+
 def _secreto() -> bytes:
     return config.ajustes().panel_secreto.get_secret_value().strip().encode()
 
@@ -65,4 +69,6 @@ def leer_token(token: str) -> dict[str, Any] | None:
 
 def id_publico(numero: str) -> str:
     """Identificador opaco de una tienda para la vista de administración (no revela el teléfono)."""
-    return hmac.new(_secreto() or b"sin-secreto", f"id:{numero}".encode(), hashlib.sha256).hexdigest()[:12]
+    if not disponible():
+        raise SecretoNoConfigurado("PANEL_SECRETO ausente o de menos de 16 caracteres")
+    return hmac.new(_secreto(), f"id:{numero}".encode(), hashlib.sha256).hexdigest()[:12]

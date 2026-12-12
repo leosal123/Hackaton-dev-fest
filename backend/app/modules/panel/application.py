@@ -115,6 +115,11 @@ def _vista_tienda(numero: str, est: dict[str, Any], modo: str) -> dict[str, Any]
     }
 
 
+def _exigir_secreto() -> None:
+    if not acceso.disponible():
+        raise HTTPException(503, "Falta configurar PANEL_SECRETO (mínimo 16 caracteres) en el backend.")
+
+
 def _numero_admin(tienda: str | None) -> str:
     if not tienda:
         return _numero_panel()
@@ -140,6 +145,7 @@ def _sin_cache(respuesta: Any) -> Any:
 def panel(request: Request, tienda: str | None = None, x_panel_clave: str | None = Header(None),
           x_panel_token: str | None = Header(None)) -> Any:
     modo, tok = _autenticar(request, x_panel_clave, x_panel_token)
+    _exigir_secreto()
     if modo == "dueno" and tok:
         numero = tok["n"]
         est = _cacheado(f"t:{numero}", 1.5, lambda: negocio.leer(numero))
@@ -156,6 +162,7 @@ def tiendas(request: Request, x_panel_clave: str | None = Header(None)) -> Any:
     """Vista de todas las tiendas para el equipo o el jurado (solo con la clave del equipo)."""
 
     _autenticar(request, x_panel_clave, None)
+    _exigir_secreto()
     lista = _cacheado("lista", 4, negocio.listar)
     fichas = sorted((negocio.ficha(n, e, acceso.id_publico(n)) for n, e in lista), key=lambda f: f["ultima"], reverse=True)
     return _sin_cache({
@@ -184,6 +191,7 @@ RESPUESTAS_COMANDO = {
 @router.post("/api/panel/comandos", response_model=contratos.PanelTienda, responses=RESPUESTAS_COMANDO)
 def comandos(comando: contratos.Comando, tienda: str | None = None,
              sesion: tuple[str, dict[str, Any] | None] = Depends(_sesion)) -> Any:
+    _exigir_secreto()
     modo, tok = sesion
     numero = tok["n"] if modo == "dueno" and tok else _numero_admin(tienda)
     if not numero or negocio.leer(numero) is None:
