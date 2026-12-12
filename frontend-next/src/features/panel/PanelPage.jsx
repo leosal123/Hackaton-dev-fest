@@ -15,6 +15,11 @@ import { PanelDueno } from './PanelDueno.jsx'
 import propios from './Panel.module.css'
 import { Tablero } from './Tablero.jsx'
 
+function textoConversacion(panel) {
+  const canal = panel.simulada ? 'conversación de ejemplo' : 'WhatsApp'
+  return panel.telefono ? `${panel.telefono} · ${canal}` : canal
+}
+
 const COMO_PROBARLO = [
   'Abre WhatsApp y escríbele a GemMype, por ejemplo: «Vendí 2 leches y 1 arroz».',
   'Mira aquí cómo trabajó cada agente: el Orquestador propone, el Validador revisa y Persistencia guarda.',
@@ -73,6 +78,7 @@ function Panel({ tienda }) {
           <Chat
             mensajes={ordenarChat(panel.chat)}
             enLinea={!isError}
+            subtitulo={textoConversacion(panel)}
             vacio="Todavía no hay mensajes. Cuando el dueño escriba por WhatsApp, la conversación aparece aquí."
             pie={
               <p className={propios.chatPie}>

@@ -20,7 +20,7 @@ export function Resumen({ panel }) {
         {porHora.length === 0 ? (
           <p className={estilos.suave}>{detalleParcial ? 'No hay ventas en este detalle.' : 'Todavía no hay ventas hoy.'}</p>
         ) : (
-          <ul className={propios.barras}>
+          <ul className={propios.barras} aria-label="Ventas de hoy por hora">
             {porHora.map((h) => (
               <Fila key={h.hora} etiqueta={`${String(h.hora).padStart(2, '0')}:00`} monto={h.monto} max={maxHora} />
             ))}

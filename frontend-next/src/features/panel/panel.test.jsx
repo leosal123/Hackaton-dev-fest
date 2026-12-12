@@ -78,6 +78,8 @@ describe('panel del dueño en pantalla ancha', () => {
     expect(screen.getByRole('heading', { name: 'GemMype · Asistente' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Agentes en acción' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Panel del dueño · Hoy' })).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Ventas de hoy por hora' })).toBeInTheDocument()
+    expect(screen.getByText('conversación de ejemplo')).toBeInTheDocument()
   })
 
   it('el stock bajo se dice con texto además del color', async () => {
@@ -100,6 +102,27 @@ describe('panel del dueño en pantalla ancha', () => {
     expect(escribir).toHaveBeenCalledTimes(1)
     expect(escribir.mock.calls[0][0]).toContain('"Fecha","Hora","Tipo"')
     expect(await screen.findByText('CSV copiado con 2 movimientos recientes.')).toBeInTheDocument()
+  })
+
+  it('descarga el CSV con las fórmulas neutralizadas', async () => {
+    simularAncho(true)
+    const blobs = []
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      blobs.push(blob)
+      return 'blob:csv'
+    })
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    await abrirPanel()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Descargar CSV' }))
+    expect(await blobs[0].text()).toContain(`"'=Luz"`)
+  })
+
+  it('muestra el teléfono de la tienda en la conversación', async () => {
+    simularAncho(true)
+    panelRespuesta = { ...PANEL, telefono: '+51999888777', simulada: false }
+    await abrirPanel()
+    expect(screen.getByText('+51999888777 · WhatsApp')).toBeInTheDocument()
   })
 
   it('avisa si el navegador no deja copiar', async () => {

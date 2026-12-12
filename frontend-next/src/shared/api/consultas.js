@@ -8,6 +8,61 @@ import { enviarComando, enviarMensaje, obtenerPanel, obtenerTiendas, obtenerSalu
 import { conectarEventos, rutaEventos } from './eventos.js'
 
 const visible = () => typeof document === 'undefined' || document.visibilityState === 'visible'
+const escrituras = new WeakMap()
+
+export function nuevaClaveIdempotencia() {
+  const uuid = globalThis.crypto?.randomUUID?.()
+  if (uuid && /^[A-Za-z0-9_-]{8,64}$/.test(uuid)) return uuid
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16))
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+export function reintentarComando(fallos, error) {
+  return error instanceof ErrorApi && error.status === 0 && fallos < 2
+}
+
+function idEscritura(huella, tienda) {
+  return `${huella ?? ''}:${tienda ?? ''}`
+}
+
+function slotEscritura(cliente, id) {
+  let mapa = escrituras.get(cliente)
+  if (!mapa) {
+    mapa = new Map()
+    escrituras.set(cliente, mapa)
+  }
+  let slot = mapa.get(id)
+  if (!slot) {
+    slot = { enCurso: 0, epoca: 0 }
+    mapa.set(id, slot)
+  }
+  return slot
+}
+
+function empezarEscritura(cliente, id) {
+  const slot = slotEscritura(cliente, id)
+  slot.enCurso += 1
+  slot.epoca += 1
+}
+
+function terminarEscritura(cliente, id) {
+  const slot = slotEscritura(cliente, id)
+  slot.enCurso = Math.max(0, slot.enCurso - 1)
+  slot.epoca += 1
+}
+
+function escrituraEnCurso(cliente, id) {
+  return slotEscritura(cliente, id).enCurso > 0
+}
+
+function epocaDe(cliente, id) {
+  return slotEscritura(cliente, id).epoca
+}
+
+function datosVigentes(cliente, clave, datos, id, marca) {
+  if (escrituraEnCurso(cliente, id) || epocaDe(cliente, id) !== marca) return cliente.getQueryData(clave) ?? datos
+  return datos
+}
 
 function useSalirSi401(error, salir) {
   const vencida = error instanceof ErrorApi && error.status === 401
@@ -25,7 +80,10 @@ function useEventos(tienda, activo) {
     return conectarEventos({
       ruta: rutaEventos(tienda),
       cabeceras: cabecerasDe(sesion),
-      alEvento: () => cliente.invalidateQueries({ queryKey: clave }),
+      alEvento: () => {
+        if (escrituraEnCurso(cliente, idEscritura(huella, tienda))) return
+        cliente.invalidateQueries({ queryKey: clave })
+      },
       alConexion: fijarEnVivo,
     })
   }, [activo, sesion, tienda, huella, cliente])
@@ -33,13 +91,20 @@ function useEventos(tienda, activo) {
 
 export function usePanel(tienda) {
   const { sesion, huella, cabeceras, salir } = useSesion()
+  const cliente = useQueryClient()
   const enVivo = useEnVivo()
+  const id = idEscritura(huella, tienda)
+  const clave = ['panel', huella, tienda ?? null]
   useEventos(tienda, Boolean(sesion))
   const consulta = useQuery({
-    queryKey: ['panel', huella, tienda ?? null],
-    queryFn: () => obtenerPanel(cabeceras, tienda),
+    queryKey: clave,
+    queryFn: async () => {
+      const marca = epocaDe(cliente, id)
+      const datos = await obtenerPanel(cabeceras, tienda)
+      return datosVigentes(cliente, clave, datos, id, marca)
+    },
     enabled: Boolean(sesion),
-    refetchInterval: (q) => intervaloDeRespaldo(enVivo, Boolean(q.state.error), visible()),
+    refetchInterval: (q) => (escrituraEnCurso(cliente, id) ? false : intervaloDeRespaldo(enVivo, Boolean(q.state.error), visible())),
   })
   useSalirSi401(consulta.error, salir)
   return consulta
@@ -63,21 +128,37 @@ export function useComando(tienda) {
   const { huella, cabeceras, salir } = useSesion()
   const cliente = useQueryClient()
   const clave = ['panel', huella, tienda ?? null]
+  const id = idEscritura(huella, tienda)
   return useMutation({
-    mutationFn: (comando) => enviarComando(cabeceras, tienda, comando),
+    mutationKey: ['comando', huella, tienda ?? null],
+    retry: reintentarComando,
+    retryDelay: 0,
+    mutationFn: async (comando) => {
+      try {
+        return await enviarComando(cabeceras, tienda, comando)
+      } catch (error) {
+        if (error instanceof ErrorApi && error.status === 409) return null
+        throw error
+      }
+    },
     onMutate: async (comando) => {
+      empezarEscritura(cliente, id)
       await cliente.cancelQueries({ queryKey: clave })
       const anterior = cliente.getQueryData(clave)
       if (anterior && !anterior.vacio) cliente.setQueryData(clave, aplicarOptimista(anterior, comando))
       return { anterior }
     },
-    onSuccess: (panel) => cliente.setQueryData(clave, panel),
+    onSuccess: (panel) => {
+      if (panel) cliente.setQueryData(clave, panel)
+    },
     onError: (error, _comando, contexto) => {
-      if (error instanceof ErrorApi && error.status === 409) return
       if (contexto?.anterior) cliente.setQueryData(clave, contexto.anterior)
       if (error instanceof ErrorApi && error.status === 401) salir()
     },
-    onSettled: () => cliente.invalidateQueries({ queryKey: clave }),
+    onSettled: () => {
+      terminarEscritura(cliente, id)
+      cliente.invalidateQueries({ queryKey: clave })
+    },
   })
 }
 

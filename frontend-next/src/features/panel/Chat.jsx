@@ -4,7 +4,7 @@ import { Marca } from '../../shared/ui/Marca.jsx'
 import { TextoChat } from '../../shared/ui/TextoChat.jsx'
 import propios from './Panel.module.css'
 
-export function Chat({ mensajes, enLinea = true, vacio, pie }) {
+export function Chat({ mensajes, enLinea = true, vacio, pie, subtitulo }) {
   const lista = useRef(null)
   useEffect(() => {
     const nodo = lista.current
@@ -20,6 +20,7 @@ export function Chat({ mensajes, enLinea = true, vacio, pie }) {
           <p className={propios.chatEstado} data-en-linea={enLinea || undefined}>
             {enLinea ? 'en línea' : 'sin conexión'}
           </p>
+          {subtitulo && <p className={propios.chatEstado}>{subtitulo}</p>}
         </div>
       </header>
       {mensajes.length === 0 ? (
