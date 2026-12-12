@@ -25,8 +25,8 @@
 
   --stock-tinta: light-dark(oklch(0.45 0.17 30), oklch(0.8 0.114 30));
   --stock-fondo: light-dark(oklch(0.94 0.029 30), oklch(0.32 0.07 30));
-  --fiado-tinta: light-dark(oklch(0.42 0.086 85), oklch(0.84 0.13 88));
-  --fiado-fondo: light-dark(oklch(0.94 0.05 90), oklch(0.32 0.06 88));
+  --fiado-tinta: light-dark(oklch(0.5 0.1 85), oklch(0.88 0.16 98));
+  --fiado-fondo: light-dark(oklch(0.91 0.11 92), oklch(0.37 0.07 95));
   --ganancia-tinta: light-dark(oklch(0.43 0.107 155), oklch(0.82 0.15 155));
   --ganancia-fondo: light-dark(oklch(0.94 0.04 155), oklch(0.31 0.06 155));
 
@@ -36,8 +36,8 @@
   --orquestador-fondo: light-dark(oklch(0.94 0.028 268), oklch(0.32 0.08 268));
   --validador-tinta: light-dark(oklch(0.44 0.17 350), oklch(0.82 0.12 350));
   --validador-fondo: light-dark(oklch(0.94 0.035 350), oklch(0.32 0.08 350));
-  --persistencia-tinta: light-dark(oklch(0.42 0.09 55), oklch(0.82 0.1 60));
-  --persistencia-fondo: light-dark(oklch(0.94 0.036 60), oklch(0.32 0.05 60));
+  --persistencia-tinta: light-dark(oklch(0.36 0.07 55), oklch(0.74 0.06 65));
+  --persistencia-fondo: light-dark(oklch(0.87 0.04 65), oklch(0.31 0.025 60));
 
   --neutro-tinta: var(--texto-suave);
   --neutro-fondo: var(--hundido);
@@ -45,7 +45,7 @@
   --fuente-texto: "Atkinson Hyperlegible Next", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --fuente-rotulo: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
 
-  --t-xs: 0.8125rem;
+  --t-xs: 0.875rem;
   --t-sm: 0.9375rem;
   --t-base: 1.0625rem;
   --t-lg: 1.25rem;

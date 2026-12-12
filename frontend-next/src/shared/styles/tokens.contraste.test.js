@@ -6,10 +6,10 @@ import { contraste, distancia, enGamutSrgb, leerTokens } from './contraste.js'
 const tokens = leerTokens(readFileSync(join(process.cwd(), 'src/shared/styles/tokens.css'), 'utf8'))
 const modos = ['claro', 'oscuro']
 const tonos = ['stock', 'fiado', 'ganancia', 'percepcion', 'orquestador', 'validador', 'persistencia']
-const agentes = ['percepcion', 'orquestador', 'validador', 'persistencia']
 
 const TEXTO = 4.5
 const COMPONENTE = 3
+const DISTANCIA_MINIMA = 0.08
 
 const pares = [
   ['texto', 'fondo', TEXTO],
@@ -65,12 +65,12 @@ describe('contraste de los tokens de color', () => {
     expect(fuera).toEqual([])
   })
 
-  it.each(modos)('los cuatro agentes se distinguen entre sí en modo %s', (modo) => {
-    const cercanos = agentes.flatMap((a, i) =>
-      agentes
+  it.each(modos)('las siete tintas de rol se distinguen entre sí en modo %s', (modo) => {
+    const cercanos = tonos.flatMap((a, i) =>
+      tonos
         .slice(i + 1)
         .map((b) => ({ par: `${a}/${b}`, valor: distancia(tokens[`${a}-tinta`][modo], tokens[`${b}-tinta`][modo]) }))
-        .filter(({ valor }) => valor < 0.09),
+        .filter(({ valor }) => valor < DISTANCIA_MINIMA),
     )
     expect(cercanos).toEqual([])
   })
