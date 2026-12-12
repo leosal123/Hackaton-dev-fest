@@ -15,7 +15,8 @@ def _perfil_vacio() -> dict[str, Any]:
 def estado_inicial(rubro: str | None = None) -> dict[str, Any]:
     inv = json.loads(json.dumps(PLANTILLAS.get(rubro or "", {})))
     return {"inventario": inv, "fiados": {}, "movimientos": [], "alertas": [], "vistos": [], "pendiente": None,
-            "perfil": _perfil_vacio(), "chat": [], "traza": [], "panel_gen": 0, "uso": {"dia": "", "n": 0},
+            "perfil": _perfil_vacio(), "chat": [], "traza": [], "panel_gen": 0, "mcp_gen": 0,
+            "uso": {"dia": "", "n": 0}, "funciones": {}, "funciones_rev": 0, "propuestas_dia": {"dia": "", "n": 0},
             "pendiente_reinicio": None, "claves_idempotencia": [], "creado": ahora_ms()}
 
 
@@ -25,6 +26,10 @@ def normalizar(est: dict[str, Any]) -> dict[str, Any]:
     est.setdefault("chat", [])
     est.setdefault("traza", [])
     est.setdefault("panel_gen", 0)
+    est.setdefault("mcp_gen", 0)
+    est.setdefault("funciones", {})
+    est.setdefault("funciones_rev", 0)
+    est.setdefault("propuestas_dia", {"dia": "", "n": 0})
     est.setdefault("uso", {"dia": "", "n": 0})
     est.setdefault("creado", ahora_ms())
     for k in ("inventario", "fiados"):
@@ -47,7 +52,8 @@ def aplicar_rubro(est: dict[str, Any], rubro: str) -> None:
 
 def reiniciar(est: dict[str, Any]) -> None:
     nuevo = estado_inicial()
-    for k in ("inventario", "fiados", "movimientos", "alertas", "pendiente", "pendiente_reinicio", "perfil", "traza"):
+    for k in ("inventario", "fiados", "movimientos", "alertas", "pendiente", "pendiente_reinicio", "perfil", "traza",
+              "funciones", "funciones_rev", "propuestas_dia"):
         est[k] = nuevo[k]
 
 

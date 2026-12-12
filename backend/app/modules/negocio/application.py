@@ -128,7 +128,7 @@ def contexto_para_ia(est: dict[str, Any]) -> tuple[dict[str, Any], dict[str, flo
     return cat, est["fiados"]
 
 
-def ejecutar_comando(est: dict[str, Any], clave: str, op: dict[str, Any]) -> None:
+def ejecutar_comando(est: dict[str, Any], clave: str, op: dict[str, Any], origen: str = "panel") -> None:
     claves = est["claves_idempotencia"]
     huella = huella_operacion(op)
     previa = next((c for c in claves if c["clave"] == clave), None)
@@ -138,7 +138,7 @@ def ejecutar_comando(est: dict[str, Any], clave: str, op: dict[str, Any]) -> Non
         raise RecursoInexistente("Producto no encontrado")
     if op["tipo"] == "abono" and op["cliente"] not in est["fiados"]:
         raise RecursoInexistente("Cliente no encontrado")
-    lineas, _ = aplicar_ops(est, [op], "panel")
+    lineas, _ = aplicar_ops(est, [op], origen)
     if not lineas:
         raise ComandoSinEfecto(clave)
     claves.append({"clave": clave, "huella": huella})

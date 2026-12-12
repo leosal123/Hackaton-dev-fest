@@ -30,6 +30,8 @@ ENTORNO = {
     "PUBLIC_URL": "https://demo.example.run.app",
     "PANEL_PUBLIC_URL": "https://frontend.example.invalid/",
     "CUOTA_DIA": "40",
+    "MCP_ALLOWED_HOSTS": "testserver,localhost:*,127.0.0.1:*",
+    "MCP_ALLOWED_ORIGINS": "http://testserver,http://localhost:*,http://127.0.0.1:*",
     "GEMMYPE_COLA": "inline",
     "K_SERVICE": "",
 }
@@ -137,7 +139,8 @@ def chat(cliente_webhook):
 
 @pytest.fixture
 def cliente_app(enviados):
-    return TestClient(main.app)
+    with TestClient(main.app) as cliente:
+        yield cliente
 
 
 @pytest.fixture

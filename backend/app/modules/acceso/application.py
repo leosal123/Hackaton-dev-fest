@@ -39,15 +39,20 @@ def _desb64(texto: str) -> bytes:
     return base64.urlsafe_b64decode(texto + "=" * (-len(texto) % 4))
 
 
-def crear_token(numero: str, generacion: int, dias: int = 7) -> str:
-    cuerpo = _b64(json.dumps({"n": numero, "g": generacion, "e": int(time.time()) + dias * 86400},
+def crear_token(numero: str, generacion: int, dias: int = 7, alcance: str = "panel") -> str:
+    if alcance not in ("panel", "mcp"):
+        raise ValueError("alcance inválido")
+    cuerpo = _b64(json.dumps({"n": numero, "g": generacion, "e": int(time.time()) + dias * 86400, "s": alcance},
                              separators=(",", ":")).encode())
     firma = _b64(hmac.new(_secreto(), cuerpo.encode(), hashlib.sha256).digest())
     return f"{cuerpo}.{firma}"
 
 
 def leer_token(token: str) -> dict[str, Any] | None:
-    """Devuelve {n, g, e} si la firma es válida y no venció; si no, None."""
+    """Devuelve {n, g, e, s} si la firma es válida y no venció; si no, None.
+
+    s es el alcance: panel o mcp. Un token viejo, sin ese campo, sigue siendo de panel.
+    """
     if not disponible() or not token or token.count(".") != 1 or len(token) > 400:
         return None
     cuerpo, firma = token.split(".")
@@ -62,7 +67,10 @@ def leer_token(token: str) -> dict[str, Any] | None:
         datos = json.loads(_desb64(cuerpo))
         if int(datos["e"]) < time.time() or not str(datos["n"]).isdigit():
             return None
-        return {"n": str(datos["n"]), "g": int(datos["g"]), "e": int(datos["e"])}
+        alcance = datos.get("s", "panel")
+        if alcance not in ("panel", "mcp"):
+            return None
+        return {"n": str(datos["n"]), "g": int(datos["g"]), "e": int(datos["e"]), "s": alcance}
     except (ValueError, KeyError, TypeError):
         return None
 

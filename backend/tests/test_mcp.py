@@ -1,0 +1,202 @@
+import asyncio
+import json
+
+import pytest
+from conftest import NUMERO
+from mcp import Client
+from mcp.server.auth.middleware.auth_context import auth_context_var
+from mcp.server.auth.middleware.bearer_auth import AuthenticatedUser
+from mcp.server.auth.provider import AccessToken
+
+from app.modules.acceso import application as acceso
+from app.modules.mcp import application as mcp_app
+from app.modules.mcp.auth import verificador
+from app.modules.mcp.funciones.interprete import EjecucionRechazada, ejecutar
+from app.modules.mcp.funciones.spec import validar_spec
+from app.modules.negocio import application as negocio
+
+OTRA = "51900000099"
+SPEC = {
+    "nombre": "stock_bajo",
+    "descripcion": "Productos con stock bajo",
+    "input_schema": {"type": "object", "additionalProperties": False, "properties": {}, "required": []},
+    "plan": [
+        {"primitiva": "filtrar", "args": {"fuente": "inventario", "campo": "stock", "op": "lte", "valor": 20}},
+        {"primitiva": "proyectar", "args": {"campos": ["clave", "nombre", "stock"]}},
+    ],
+}
+
+
+def _usuario(numero: str) -> AuthenticatedUser:
+    return AuthenticatedUser(AccessToken(token="redacted", client_id=numero, scopes=["mcp"], subject=numero))
+
+
+def _correr(numero: str, accion):
+    async def _interno():
+        marca = auth_context_var.set(_usuario(numero))
+        try:
+            async with Client(mcp_app.obtener_servidor(), cache=None, mode="auto") as cliente:
+                return await accion(cliente)
+        finally:
+            auth_context_var.reset(marca)
+
+    return asyncio.run(_interno())
+
+
+def _preparar_otra() -> None:
+    def alta(est):
+        negocio.aplicar_rubro(est, "bodega")
+        est["perfil"].update(nombre="Bodega Sur", etapa="listo")
+
+    negocio.transaccion(OTRA, alta)
+
+
+def test_discover_anuncia_la_revision_2026_07_28():
+    async def accion(cliente):
+        resultado = cliente.session.discover_result
+        assert resultado is not None and "2026-07-28" in resultado.supported_versions
+        assert "GemMype" in json.dumps(resultado.model_dump(mode="json"))
+
+    _correr(NUMERO, accion)
+
+
+def test_token_ausente_invalido_de_panel_o_revocado_da_401(cliente_app, tienda_lista):
+    assert cliente_app.post("/mcp").status_code == 401
+    assert cliente_app.post("/mcp", headers={"Authorization": "Bearer no-es-un-token"}).status_code == 401
+    panel = acceso.crear_token(tienda_lista, 0, alcance="panel")
+    assert cliente_app.post("/mcp", headers={"Authorization": f"Bearer {panel}"}).status_code == 401
+    mcp = acceso.crear_token(tienda_lista, 0, alcance="mcp")
+    negocio.transaccion(tienda_lista, lambda e: e.__setitem__("mcp_gen", 1))
+    assert cliente_app.post("/mcp", headers={"Authorization": f"Bearer {mcp}"}).status_code == 401
+    assert asyncio.run(verificador.verify_token("basura")) is None
+
+
+def test_un_token_mcp_no_abre_el_panel(cliente_app, tienda_lista):
+    token = acceso.crear_token(tienda_lista, 0, alcance="mcp")
+    assert cliente_app.get("/api/panel", headers={"x-panel-token": token}).status_code == 401
+
+
+def test_el_comando_mcp_no_copia_el_token_al_chat(chat_app, enviados, tienda_lista):
+    enviados.clear()
+    chat_app.texto("mcp")
+    mensaje = enviados[-1][1]
+    assert "Authorization: Bearer " in mensaje and "/mcp" in mensaje
+    token = mensaje.split("Bearer ", 1)[1].split()[0]
+    assert acceso.leer_token(token)["s"] == "mcp"
+    assert not any(token in x["texto"] or "Bearer" in x["texto"] for x in negocio.leer(NUMERO)["chat"])
+    chat_app.texto("mcp nuevo")
+    assert asyncio.run(verificador.verify_token(token)) is None
+
+
+def test_una_tienda_no_lee_datos_de_otra(tienda_lista):
+    _preparar_otra()
+
+    async def inventario(cliente):
+        return (await cliente.call_tool("ver_inventario", {})).content[0].text
+
+    texto_a = _correr(NUMERO, inventario)
+    texto_b = _correr(OTRA, inventario)
+    assert "cafe" in texto_a and "arroz" not in texto_a
+    assert "arroz" in texto_b and "cafe" not in texto_b
+
+
+def test_escritura_rechaza_rango_stock_producto_y_clave_repetida(tienda_lista):
+    async def vender(cliente, cantidad, clave):
+        return await cliente.call_tool("registrar_venta", {"producto": "cafe", "cantidad": cantidad, "idempotency_key": clave})
+
+    async def accion(cliente):
+        fuera = await vender(cliente, 10001, "clave-rango-1")
+        fantasma = await cliente.call_tool("registrar_venta", {"producto": "unicornio", "cantidad": 1, "idempotency_key": "clave-nada-01"})
+        de_mas = await vender(cliente, 100, "clave-stock-1")
+        bien = await vender(cliente, 2, "clave-venta-1")
+        otra = await vender(cliente, 2, "clave-venta-1")
+        return fuera, fantasma, de_mas, bien, otra
+
+    fuera, fantasma, de_mas, bien, otra = _correr(NUMERO, accion)
+    assert fuera.is_error and fantasma.is_error and de_mas.is_error and otra.is_error
+    assert not bien.is_error
+    assert negocio.leer(NUMERO)["inventario"]["cafe"]["stock"] == 53
+    assert [c["clave"] for c in negocio.leer(NUMERO)["claves_idempotencia"]] == ["clave-venta-1"]
+
+
+def test_abono_no_supera_la_deuda_y_el_gasto_es_idempotente(tienda_lista):
+    async def accion(cliente):
+        grande = await cliente.call_tool("registrar_abono", {"cliente": "Carlos", "monto": 1000, "idempotency_key": "clave-abono-1"})
+        justo = await cliente.call_tool("registrar_abono", {"cliente": "Carlos", "monto": 10, "idempotency_key": "clave-abono-2"})
+        gasto = await cliente.call_tool("registrar_gasto", {"concepto": "Hielo", "monto": 12, "idempotency_key": "clave-gasto-1"})
+        repetido = await cliente.call_tool("registrar_gasto", {"concepto": "Hielo", "monto": 12, "idempotency_key": "clave-gasto-1"})
+        distinta = await cliente.call_tool("registrar_gasto", {"concepto": "Otro", "monto": 4, "idempotency_key": "clave-gasto-1"})
+        return grande, justo, gasto, repetido, distinta
+
+    grande, justo, gasto, repetido, distinta = _correr(NUMERO, accion)
+    assert grande.is_error and repetido.is_error and distinta.is_error
+    assert not justo.is_error and not gasto.is_error
+    assert negocio.leer(NUMERO)["fiados"]["Carlos"] == 20
+    assert sum(1 for m in negocio.leer(NUMERO)["movimientos"] if m["tipo"] == "gasto") == 1
+
+
+def test_spec_maliciosa_no_se_guarda_ni_se_ejecuta():
+    assert validar_spec({**SPEC, "plan": [{"primitiva": "registrar_venta", "args": {"fuente": "inventario"}}]})
+    assert validar_spec({**SPEC, "plan": SPEC["plan"] * 6})
+    datos = {"inventario": [{"clave": str(i), "stock": i} for i in range(501)], "movimientos": [], "fiados": []}
+    with pytest.raises(EjecucionRechazada):
+        ejecutar(SPEC, datos)
+    spec_lenta = {**SPEC, "plan": SPEC["plan"] + [{"primitiva": "contar", "args": {}}]}
+    marcas = iter([0, 0, 5])
+    with pytest.raises(EjecucionRechazada, match="tiempo"):
+        ejecutar(spec_lenta, {"inventario": [{"clave": "cafe", "nombre": "Café", "stock": 1}], "movimientos": [], "fiados": []}, ahora=lambda: next(marcas))
+
+
+def test_propuesta_no_se_lista_y_la_activa_solo_sale_en_su_tienda(tienda_lista, monkeypatch):
+    _preparar_otra()
+    monkeypatch.setattr(mcp_app, "_constructor", lambda descripcion: _spec_async())
+    avisos = []
+
+    async def avisar(numero, texto, opciones):
+        avisos.append((numero, texto, opciones))
+
+    monkeypatch.setattr(mcp_app, "_notificar", avisar)
+
+    async def proponer(cliente):
+        return await cliente.call_tool("proponer_funcion", {"descripcion": "quiero ver el stock bajo"})
+
+    resultado = _correr(NUMERO, proponer)
+    assert not resultado.is_error and avisos and avisos[0][0] == NUMERO
+    funcion_id = avisos[0][2][0][0].split(":")[-1]
+    assert negocio.leer(NUMERO)["funciones"][funcion_id]["estado"] == "propuesta"
+
+    async def nombres(cliente):
+        listado = await cliente.list_tools()
+        return [t.name for t in listado.tools]
+
+    assert "custom_stock_bajo" not in _correr(NUMERO, nombres)
+    assert mcp_app.resolver_aprobacion(NUMERO, funcion_id, True).startswith("Listo")
+    assert "custom_stock_bajo" in _correr(NUMERO, nombres)
+    assert "custom_stock_bajo" not in _correr(OTRA, nombres)
+
+    async def invocar(cliente):
+        return await cliente.call_tool("custom_stock_bajo", {})
+
+    propia = _correr(NUMERO, invocar)
+    ajena = _correr(OTRA, invocar)
+    assert not propia.is_error and "cafe" not in propia.content[0].text
+    assert ajena.is_error
+
+
+async def _spec_async():
+    return SPEC
+
+
+def test_recurso_y_prompt_salen_de_la_tienda_del_token(tienda_lista):
+    async def accion(cliente):
+        recurso = await cliente.read_resource("tienda://kpis/hoy")
+        prompt = await cliente.get_prompt("cierre_de_caja")
+        return recurso, prompt
+
+    recurso, prompt = _correr(NUMERO, accion)
+    assert "ventas" in recurso.contents[0].text
+    assert "cierre de caja" in prompt.messages[0].content.text.lower()
+
+
+def test_host_ajeno_recibe_403(cliente_app, tienda_lista):
+    assert cliente_app.post("/mcp", headers={"host": "evil.example"}).status_code == 403
