@@ -3,8 +3,8 @@ import copy
 import pytest
 from pydantic import ValidationError
 
-import eventos
 from app.modules.agentes import application as agente
+from app.modules.trazas.domain import eventos
 
 ENCABEZADO = {"id": "ej-1", "tienda": "a1b2c3d4e5f6", "resumen": "Mensaje recibido", "ts": 1_700_000_000_000}
 INICIO = {**ENCABEZADO, "agente": None, "modelo": None, "ms": 0, "tokens": None, "estado": "en_curso", "paso": 0, "herramientas": None}
