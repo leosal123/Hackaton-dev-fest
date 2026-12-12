@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import secrets
@@ -15,7 +16,16 @@ from app.modules.mcp.auth import tienda_actual
 from app.modules.mcp.auth import transporte_permitido as transporte_permitido
 from app.modules.mcp.constructor import desde_gemini
 from app.modules.mcp.funciones.interprete import EjecucionRechazada, ejecutar
-from app.modules.mcp.funciones.repositorio import TopeFunciones, activas, cambiar_estado, guardar_propuesta, por_slug, proyeccion
+from app.modules.mcp.funciones.repositorio import (
+    TopeFunciones,
+    activas,
+    cambiar_estado,
+    devolver_cupo,
+    guardar_propuesta,
+    por_slug,
+    proyeccion,
+    reservar_cupo,
+)
 from app.modules.mcp.funciones.spec import slug_de, validar_spec
 from app.modules.negocio import application as negocio
 
@@ -30,6 +40,7 @@ _notificar: Notificador | None = None
 _constructor: Constructor = desde_gemini
 _http: Any = None
 _servidor: Any = None
+_CONSTRUCTOR_TIMEOUT = 15
 
 
 class _Llamada:
@@ -65,12 +76,16 @@ def aplicacion_http() -> Any:
     global _http
     if _http is None:
         from mcp.server.transport_security import TransportSecuritySettings
+        from starlette.middleware.body_limit import RequestBodyLimitMiddleware
 
-        _http = obtener_servidor().streamable_http_app(
-            streamable_http_path="/",
-            json_response=True,
-            stateless_http=True,
-            transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+        _http = RequestBodyLimitMiddleware(
+            obtener_servidor().streamable_http_app(
+                streamable_http_path="/",
+                json_response=True,
+                stateless_http=True,
+                transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+            ),
+            max_body_size=1024 * 1024,
         )
     return _http
 
@@ -156,15 +171,24 @@ async def proponer(numero: str, descripcion: str) -> str:
         raise ToolError("La descripción debe tener entre 1 y 500 caracteres.")
     if negocio.leer(numero) is None:
         raise ToolError("Tienda no encontrada")
+
     try:
-        spec = await _constructor(texto)
-    except (ValueError, TypeError, json.JSONDecodeError):
+        negocio.transaccion(numero, reservar_cupo)
+    except TopeFunciones as e:
+        raise ToolError(str(e)) from None
+
+    try:
+        spec = await asyncio.wait_for(_constructor(texto), timeout=_CONSTRUCTOR_TIMEOUT)
+    except Exception:
+        negocio.transaccion(numero, devolver_cupo)
         raise ToolError("No pude armar una función válida.") from None
     error = validar_spec(spec)
     if error:
+        negocio.transaccion(numero, devolver_cupo)
         raise ToolError(error)
     slug = slug_de(spec["nombre"])
     if not slug or slug in HERRAMIENTAS_FIJAS:
+        negocio.transaccion(numero, devolver_cupo)
         raise ToolError("Ese nombre no está disponible.")
     funcion_id = secrets.token_hex(4)
 
@@ -174,6 +198,7 @@ async def proponer(numero: str, descripcion: str) -> str:
     try:
         negocio.transaccion(numero, aplicar)
     except TopeFunciones as e:
+        negocio.transaccion(numero, devolver_cupo)
         raise ToolError(str(e)) from None
     if _notificar is not None:
         pasos = ", ".join(str(paso.get("primitiva", "")) for paso in spec["plan"])

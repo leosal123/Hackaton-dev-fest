@@ -147,6 +147,59 @@ def test_spec_maliciosa_no_se_guarda_ni_se_ejecuta():
         ejecutar(spec_lenta, {"inventario": [{"clave": "cafe", "nombre": "Café", "stock": 1}], "movimientos": [], "fiados": []}, ahora=lambda: next(marcas))
 
 
+def test_cupo_se_reserva_antes_del_constructor_y_limita_llamadas_paralelas(tienda_lista, monkeypatch):
+    llamadas = 0
+
+    async def construir(_descripcion):
+        nonlocal llamadas
+        llamadas += 1
+        numero = llamadas
+        await asyncio.sleep(0)
+        return {**SPEC, "nombre": f"funcion_{numero}"}
+
+    monkeypatch.setattr(mcp_app, "_constructor", construir)
+    monkeypatch.setattr(mcp_app, "_notificar", None)
+
+    async def lanzar():
+        return await asyncio.gather(
+            *(mcp_app.proponer(NUMERO, f"pedido {i}") for i in range(25)),
+            return_exceptions=True,
+        )
+
+    resultados = asyncio.run(lanzar())
+    assert llamadas == 10
+    assert sum(isinstance(r, str) for r in resultados) == 10
+    assert negocio.leer(NUMERO)["propuestas_dia"]["n"] == 10
+
+
+def test_fallo_o_timeout_del_constructor_devuelve_el_cupo(tienda_lista, monkeypatch):
+    async def fallar(_descripcion):
+        raise RuntimeError("detalle sensible")
+
+    monkeypatch.setattr(mcp_app, "_constructor", fallar)
+    with pytest.raises(Exception, match="No pude armar"):
+        asyncio.run(mcp_app.proponer(NUMERO, "primera"))
+    assert negocio.leer(NUMERO)["propuestas_dia"]["n"] == 0
+
+    async def invalida(_descripcion):
+        return {**SPEC, "plan": [{"primitiva": "borrar", "args": {"fuente": "inventario"}}]}
+
+    monkeypatch.setattr(mcp_app, "_constructor", invalida)
+    with pytest.raises(Exception, match="primitiva desconocida"):
+        asyncio.run(mcp_app.proponer(NUMERO, "maliciosa"))
+    assert negocio.leer(NUMERO)["propuestas_dia"]["n"] == 0
+
+    async def demorar(_descripcion):
+        await asyncio.sleep(0.05)
+        return SPEC
+
+    monkeypatch.setattr(mcp_app, "_constructor", demorar)
+    monkeypatch.setattr(mcp_app, "_CONSTRUCTOR_TIMEOUT", 0.001)
+    with pytest.raises(Exception, match="No pude armar"):
+        asyncio.run(mcp_app.proponer(NUMERO, "segunda"))
+    assert negocio.leer(NUMERO)["propuestas_dia"]["n"] == 0
+
+
 def test_propuesta_no_se_lista_y_la_activa_solo_sale_en_su_tienda(tienda_lista, monkeypatch):
     _preparar_otra()
     monkeypatch.setattr(mcp_app, "_constructor", lambda descripcion: _spec_async())
@@ -201,3 +254,13 @@ def test_recurso_y_prompt_salen_de_la_tienda_del_token(tienda_lista):
 
 def test_host_ajeno_recibe_403(cliente_app, tienda_lista):
     assert cliente_app.post("/mcp", headers={"host": "evil.example"}).status_code == 403
+
+
+def test_cuerpo_mcp_mayor_a_un_mib_recibe_413(cliente_app, tienda_lista):
+    token = acceso.crear_token(tienda_lista, 0, alcance="mcp")
+    respuesta = cliente_app.post(
+        "/mcp",
+        content=b"x" * (1024 * 1024 + 1),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+    )
+    assert respuesta.status_code == 413

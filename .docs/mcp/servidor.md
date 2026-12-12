@@ -50,6 +50,14 @@ Prompts: `cierre_de_caja`, `reponer_stock`, `cobrar_fiados`. Llevan los números
 
 Las listas usan cache hint `private`. `tools/list` usa `funciones_rev` como `ttl_ms`, así el hint cambia cuando el dueño aprueba o rechaza una función. No hay caché de proceso por URI: la misma `tienda://inventario` no se comparte entre tiendas. Las tools `custom_*` se arman en cada request.
 
+## Protección de recursos
+
+- El cuerpo de una petición MCP no puede superar 1 MiB, incluso si llega fragmentado.
+- Una tienda reserva su cupo diario antes de llamar a Gemini. Solo las primeras 10 propuestas del día alcanzan el modelo; un fallo, una spec inválida o un timeout devuelve el cupo.
+- El constructor tiene un timeout de 15 segundos.
+- Una función custom rechaza una fuente de más de 500 filas antes de copiarla y comprueba el límite de 1 segundo entre pasos.
+- El almacén JSON usa un archivo temporal único por proceso e hilo y reintenta reemplazos bloqueados de forma transitoria por Windows.
+
 ## Límites conocidos
 
 - El prototipo usa un bearer por tienda, no OAuth 2.1.

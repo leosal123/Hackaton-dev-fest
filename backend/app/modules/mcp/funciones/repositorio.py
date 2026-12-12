@@ -36,7 +36,6 @@ def por_slug(est: dict[str, Any], slug: str) -> dict[str, Any] | None:
 
 
 def guardar_propuesta(est: dict[str, Any], spec: dict[str, Any], slug: str, funcion_id: str) -> None:
-    _consumir_cupo(est)
     vigentes = [f for f in est["funciones"].values() if f.get("estado") != "archivada"]
     if len(vigentes) >= MAX_FUNCIONES or any(f.get("slug") == slug for f in vigentes):
         raise TopeFunciones("Llegaste al tope de funciones o ese nombre ya existe.")
@@ -58,7 +57,7 @@ def cambiar_estado(est: dict[str, Any], funcion_id: str, estado: str) -> str:
     return f"Listo, rechacé {fun['nombre']}."
 
 
-def _consumir_cupo(est: dict[str, Any]) -> None:
+def reservar_cupo(est: dict[str, Any]) -> None:
     hoy = time.strftime("%Y-%m-%d", time.gmtime())
     uso = est.setdefault("propuestas_dia", {"dia": "", "n": 0})
     if uso.get("dia") != hoy:
@@ -66,3 +65,10 @@ def _consumir_cupo(est: dict[str, Any]) -> None:
     if int(uso.get("n", 0)) >= MAX_PROPUESTAS_DIA:
         raise TopeFunciones("Llegaste al tope de 10 propuestas hoy.")
     uso["n"] = int(uso["n"]) + 1
+
+
+def devolver_cupo(est: dict[str, Any]) -> None:
+    hoy = time.strftime("%Y-%m-%d", time.gmtime())
+    uso = est.setdefault("propuestas_dia", {"dia": hoy, "n": 0})
+    if uso.get("dia") == hoy:
+        uso["n"] = max(0, int(uso.get("n", 0)) - 1)

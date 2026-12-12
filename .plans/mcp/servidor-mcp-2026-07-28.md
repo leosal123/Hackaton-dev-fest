@@ -103,6 +103,8 @@ backend/app/modules/mcp/
 - La descripción del pedido no se ejecuta. El constructor la trata como dato y `validar_spec` rechaza primitivas fuera de la lista. El aviso de aprobación muestra el texto completo y los pasos, no un recorte de 200 caracteres.
 - Una fuente de más de 500 filas se rechaza antes de copiarla. El tope de tiempo sigue midiéndose entre pasos.
 - Una tienda no elige el número de otra: las tools usan el sujeto del token. El caché de las listas es `private`.
+- La revisión de seguridad corrigió el consumo de Gemini antes del cupo: ahora se reserva dentro de la transacción, se devuelve ante fallo y el modelo tiene timeout. El endpoint limita cuerpos a 1 MiB.
+- La carga por túnel completó 200/200 lecturas con concurrencia 20. La idempotencia concurrente pasó 25 repeticiones. `pip-audit` no encontró vulnerabilidades conocidas y Bandit no dejó hallazgos.
 - Documentación en `.docs/mcp/`: `servidor.md`, `funciones-custom.md` y `tunel-local.md`.
 - Engram no está disponible aquí. El cierre queda escrito en este plan.
 

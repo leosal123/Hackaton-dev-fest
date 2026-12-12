@@ -50,4 +50,12 @@ Qué ejercitar: las tools de lectura y de escritura, un resource, un prompt, y e
 - una venta se aplica una vez y la misma `idempotency_key` se rechaza;
 - tras aprobar `custom_cafes_bajos`, la tool aparece solo para esa tienda y la otra recibe error.
 
-`claude mcp add --transport http` quedó conectado a ese túnel. El CLI de MCP Inspector, con `--protocol-era modern`, listó las tools, ejecutó `custom_cafes_bajos` y leyó `tienda://inventario`. `proponer_funcion` respondió «No pude armar una función válida» porque `GEMINI_API_KEY` está vacío; la aprobación usó `resolver_aprobacion`, el mismo servicio que el botón de WhatsApp. El hostname `*.trycloudflare.com` deja de servir cuando se cierra `cloudflared`.
+`claude mcp add --transport http` quedó conectado a ese túnel. El CLI de MCP Inspector, con `--protocol-era modern`, listó las tools, ejecutó `custom_cafes_bajos` y leyó `tienda://inventario`. En esa primera ejecución, `GEMINI_API_KEY` estaba vacío y la aprobación se ejercitó mediante `resolver_aprobacion`, el mismo servicio que el botón de WhatsApp. El hostname `*.trycloudflare.com` deja de servir cuando se cierra `cloudflared`.
+
+## Revalidación de C5
+
+Con una clave Gemini operativa, `proponer_funcion` generó una spec válida, el owner la aprobó y MCP Inspector invocó la tool resultante por HTTPS. GemMype también respondió una consulta real y rechazó un mensaje que intentaba registrar un producto inexistente y revelar la clave.
+
+La carga de lectura hizo 200 llamadas a `ver_inventario`, con concurrencia 20 sobre 10 conexiones: 200 correctas, 0 errores, 30.56 solicitudes/s y p99 de 1278.04 ms en el túnel rápido. La prueba de idempotencia concurrente pasó 25 ejecuciones consecutivas.
+
+La revalidación local hizo 500 llamadas con concurrencia 50 sobre 20 conexiones: 500 correctas, 0 errores, 31.2 solicitudes/s y p99 de 2571.99 ms. La suite completa pasó 241 pruebas; Ruff, los 12 contratos de imports y Bandit quedaron sin hallazgos, y `pip-audit` no encontró vulnerabilidades conocidas en `requirements.txt`.
