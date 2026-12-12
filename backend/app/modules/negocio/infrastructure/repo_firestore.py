@@ -4,9 +4,10 @@ from collections.abc import Callable
 from typing import Any
 
 from app.modules.negocio.domain.estado import estado_inicial, normalizar
+from app.modules.negocio.domain.repositorio import Repositorio
 
 
-class RepoFirestore:
+class RepoFirestore(Repositorio):
     def __init__(self) -> None:
         self._db: Any = None
 

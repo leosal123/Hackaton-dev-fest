@@ -8,6 +8,7 @@ from typing import Any
 
 from app import config
 from app.modules.negocio.domain.estado import estado_inicial, normalizar
+from app.modules.negocio.domain.repositorio import Repositorio
 
 RUTA = config.ajustes().gemmype_data
 
@@ -26,7 +27,7 @@ def _escribir(todo: dict[str, Any]) -> None:
     os.replace(tmp, RUTA)
 
 
-class RepoJson:
+class RepoJson(Repositorio):
     def __init__(self) -> None:
         self._lock = threading.Lock()
 
