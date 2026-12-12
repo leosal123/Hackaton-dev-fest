@@ -1,0 +1,553 @@
+"""
+GemMype · Webhook de WhatsApp Cloud API (Meta)
+
+  GET  /webhook/whatsapp   verificación inicial del webhook (hub.challenge)
+  POST /webhook/whatsapp   mensajes entrantes (texto, imagen, audio, botón de confirmación)
+
+Seguridad:
+  - Se verifica la firma X-Hub-Signature-256 (HMAC-SHA256 con META_APP_SECRET) sobre el cuerpo crudo.
+  - Solo atiende a números de dueños en WHATSAPP_ALLOWED_NUMBERS.
+  - Descarga de medios restringida a hosts de Meta y con tope de tamaño.
+  - Mensajes duplicados (Meta reintenta) se ignoran por message id.
+  - Los secretos se leen del entorno; nunca se registran en logs.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import logging
+import os
+import re
+import time
+import unicodedata
+from collections import defaultdict, deque
+from typing import Any, Awaitable, Callable
+from urllib.parse import urlparse
+
+import httpx
+from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.responses import PlainTextResponse
+
+import acceso
+import negocio
+
+log = logging.getLogger("gemmype.wa")
+
+VERSION = os.getenv("WHATSAPP_API_VERSION", "v22.0")
+GRAPH = f"https://graph.facebook.com/{VERSION}"
+MAX_MEDIA = 6 * 1024 * 1024
+HOSTS_MEDIA = ("fbsbx.com", "facebook.com", "fbcdn.net", "whatsapp.net", "whatsapp.com")
+MIME_OK = {"image/jpeg", "image/png", "image/webp", "audio/ogg", "audio/mpeg", "audio/mp4", "audio/aac", "audio/amr"}
+
+Consultar = Callable[..., Awaitable[dict[str, Any]]]
+
+
+def _env(nombre: str) -> str:
+    return os.getenv(nombre, "").strip()
+
+
+def _permitidos() -> set[str]:
+    return {n.strip().lstrip("+") for n in _env("WHATSAPP_ALLOWED_NUMBERS").split(",") if n.strip()}
+
+
+def _entero_env(nombre: str, defecto: int) -> int:
+    try:
+        return max(1, int(_env(nombre) or defecto))
+    except ValueError:
+        return defecto
+
+
+def _autorizado(numero: str) -> bool:
+    """Lista cerrada (demo) o registro abierto con tope de tiendas (REGISTRO_ABIERTO=1)."""
+    if numero in _permitidos():
+        return True
+    if _env("REGISTRO_ABIERTO") != "1" or not numero.isdigit() or len(numero) > 15:
+        return False
+    if negocio.leer(numero) is not None:
+        return True
+    return negocio.contar() < _entero_env("MAX_TIENDAS", 50)
+
+
+def firma_valida(cuerpo: bytes, cabecera: str | None) -> bool:
+    secreto = _env("META_APP_SECRET")
+    if not secreto or not cabecera or not cabecera.startswith("sha256="):
+        return False
+    esperado = hmac.new(secreto.encode(), cuerpo, hashlib.sha256).hexdigest()
+    # Se comparan bytes: con str, compare_digest lanza TypeError si hay texto no ASCII (→ 500).
+    return hmac.compare_digest(esperado.encode(), cabecera.removeprefix("sha256=").encode())
+
+
+# Límite simple por número (en memoria): 20 mensajes por minuto
+_ventana: dict[str, deque[float]] = defaultdict(deque)
+
+
+def _excede_limite(numero: str) -> bool:
+    ahora, q = time.monotonic(), _ventana[numero]
+    while q and ahora - q[0] > 60:
+        q.popleft()
+    if len(q) >= 20:
+        return True
+    q.append(ahora)
+    return False
+
+
+# ---------------------------------------------------------------------------
+# Cliente de la Graph API
+# ---------------------------------------------------------------------------
+def _auth() -> dict[str, str]:
+    return {"Authorization": f"Bearer {_env('WHATSAPP_ACCESS_TOKEN')}"}
+
+
+async def enviar(a: str, cuerpo: dict[str, Any]) -> bool:
+    """True si Meta aceptó el mensaje. El panel usa esto para no mostrar como entregado lo que no llegó."""
+    pid = _env("WHATSAPP_PHONE_NUMBER_ID")
+    if not pid or not _env("WHATSAPP_ACCESS_TOKEN"):
+        log.error("Faltan WHATSAPP_PHONE_NUMBER_ID / WHATSAPP_ACCESS_TOKEN: no se puede responder.")
+        return False
+    payload = {"messaging_product": "whatsapp", "to": a, **cuerpo}
+    async with httpx.AsyncClient(timeout=15) as c:
+        r = await c.post(f"{GRAPH}/{pid}/messages", headers=_auth(), json=payload)
+    if r.status_code >= 400:
+        # El error de Meta no contiene secretos; se registra el código y el mensaje.
+        log.error("Meta rechazó el envío (%s): %s", r.status_code, r.text[:300])
+    return r.status_code < 400
+
+
+async def enviar_texto(a: str, texto: str) -> bool:
+    return await enviar(a, {"type": "text", "text": {"body": texto[:4000], "preview_url": False}})
+
+
+async def enviar_botones(a: str, pregunta: str, opciones: list[tuple[str, str]]) -> bool:
+    """Botones de respuesta rápida (máx. 3, título ≤ 20 caracteres)."""
+    botones = [{"type": "reply", "reply": {"id": i, "title": t[:20]}} for i, t in opciones[:3]]
+    return await enviar(a, {"type": "interactive", "interactive": {
+        "type": "button", "body": {"text": pregunta[:1000]}, "action": {"buttons": botones}}})
+
+
+async def enviar_lista(a: str, cuerpo: str, boton: str, filas: list[tuple[str, str]]) -> bool:
+    """Lista desplegable (hasta 10 opciones, título ≤ 24 caracteres)."""
+    rows = [{"id": i, "title": t[:24]} for i, t in filas[:10]]
+    return await enviar(a, {"type": "interactive", "interactive": {
+        "type": "list", "body": {"text": cuerpo[:1000]},
+        "action": {"button": boton[:20], "sections": [{"title": "Rubros", "rows": rows}]}}})
+
+
+async def descargar_media(media_id: str) -> tuple[bytes, str]:
+    """1) GET /{media_id} -> url temporal  2) GET url con el mismo token -> bytes."""
+    async with httpx.AsyncClient(timeout=30, follow_redirects=False) as c:
+        meta = await c.get(f"{GRAPH}/{media_id}", headers=_auth())
+        meta.raise_for_status()
+        info = meta.json()
+        url, mime = info.get("url", ""), (info.get("mime_type") or "").split(";")[0].lower()
+        host = urlparse(url).hostname or ""
+        if urlparse(url).scheme != "https" or not any(host == h or host.endswith("." + h) for h in HOSTS_MEDIA):
+            raise ValueError("URL de medio no confiable")
+        if mime not in MIME_OK:
+            raise ValueError(f"Tipo de medio no soportado: {mime}")
+        if int(info.get("file_size") or 0) > MAX_MEDIA:
+            raise ValueError("Archivo demasiado grande")
+        datos = bytearray()
+        async with c.stream("GET", url, headers=_auth()) as r:
+            r.raise_for_status()
+            async for trozo in r.aiter_bytes():
+                datos.extend(trozo)
+                if len(datos) > MAX_MEDIA:
+                    raise ValueError("Archivo demasiado grande")
+    return bytes(datos), mime
+
+
+# ---------------------------------------------------------------------------
+# Router
+# ---------------------------------------------------------------------------
+def crear_router(consultar: Consultar) -> APIRouter:
+    router = APIRouter()
+
+    @router.get("/webhook/whatsapp")
+    def verificar(
+        modo: str = Query("", alias="hub.mode"),
+        token: str = Query("", alias="hub.verify_token"),
+        reto: str = Query("", alias="hub.challenge"),
+    ) -> PlainTextResponse:
+        esperado = _env("WHATSAPP_VERIFY_TOKEN")
+        if modo == "subscribe" and esperado and hmac.compare_digest(token.encode(), esperado.encode()):
+            return PlainTextResponse(reto)
+        raise HTTPException(403, "Verificación rechazada")
+
+    @router.post("/webhook/whatsapp")
+    async def recibir(request: Request) -> dict[str, bool]:
+        cuerpo = await request.body()
+        if len(cuerpo) > 1_000_000:
+            raise HTTPException(413, "Cuerpo demasiado grande")
+        if not firma_valida(cuerpo, request.headers.get("x-hub-signature-256")):
+            raise HTTPException(403, "Firma inválida")
+        try:
+            data = json.loads(cuerpo)
+        except ValueError:
+            raise HTTPException(400, "JSON inválido")
+        # En Cloud Run el CPU se reduce en cuanto se envía la respuesta: el trabajo de fondo
+        # (Gemini, Firestore, respuesta por WhatsApp) quedaría congelado. Por eso se procesa
+        # ANTES de responder. Los reintentos de Meta se descartan por idempotencia (id del mensaje).
+        for entrada in data.get("entry", []):
+            for cambio in entrada.get("changes", []):
+                for m in (cambio.get("value") or {}).get("messages", []):
+                    await procesar(m, consultar)
+        return {"ok": True}
+
+    return router
+
+
+EJEMPLOS = {
+    "bodega": "«Vendí 3 cajas de leche y fié 2 aceites a la señora María»",
+    "cafeteria": "«Vendí 4 capuchinos y 2 tostadas de salmón» o una foto de tu boleta",
+    "ferreteria": "«Vendí 5 bolsas de cemento y 2 galones de pintura»",
+    "botica": "«Vendí 3 paracetamol y 1 alcohol»",
+    "ropa": "«Vendí 2 polos y 1 jean»",
+    "otro": "«Vendí 3 unidades de lo que sea» (yo voy creando tus productos)",
+}
+PALABRAS_RUBRO = {
+    "bodega": ("bodega", "minimarket", "abarrote", "tienda"),
+    "cafeteria": ("caf", "restaur", "comida", "menu", "menú", "cevich", "pollería", "polleria"),
+    "ferreteria": ("ferret", "construcc"),
+    "botica": ("botica", "farmac"),
+    "ropa": ("ropa", "boutique", "moda", "zapat"),
+    "otro": ("otro",),
+}
+
+
+def _rubro_por_texto(texto: str) -> str | None:
+    t = texto.lower()
+    for clave, palabras in PALABRAS_RUBRO.items():
+        if any(p in t for p in palabras):
+            return clave
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Salida con espejo en el panel en vivo
+# ---------------------------------------------------------------------------
+AVISO_NO_ENTREGADO = "\n⚠️ No se pudo entregar por WhatsApp"
+
+
+async def _decir(numero: str, texto: str, visible: str | None = None) -> None:
+    """Envía por WhatsApp y deja el espejo en el panel. `visible` evita copiar al panel datos sensibles (enlaces)."""
+    ok = await enviar_texto(numero, texto)
+    espejo = texto if visible is None else visible
+    negocio.transaccion(numero, lambda e: negocio.log_chat(e, "bot", espejo + ("" if ok else AVISO_NO_ENTREGADO)))
+
+
+async def _decir_botones(numero: str, pregunta: str, opciones: list[tuple[str, str]]) -> None:
+    ok = await enviar_botones(numero, pregunta, opciones)
+    negocio.transaccion(numero, lambda e: negocio.log_chat(
+        e, "bot", pregunta + "\n" + " · ".join(f"[{t}]" for _, t in opciones) + ("" if ok else AVISO_NO_ENTREGADO)))
+
+
+def _log_entrada(numero: str, tipo: str, texto: str) -> None:
+    negocio.transaccion(numero, lambda e: negocio.log_chat(e, "dueno", texto, tipo))
+
+
+# ---------------------------------------------------------------------------
+# Onboarding: rubro y nombre del negocio antes de registrar nada
+# ---------------------------------------------------------------------------
+async def _pedir_rubro(numero: str, reintento: bool = False) -> None:
+    cuerpo = ("Elige una opción de la lista 👇" if reintento else
+              "¡Hola! Soy *GemMype*, tu administrador silencioso 🤖\n\nPara entender tus boletas, audios y fotos, "
+              "primero cuéntame: ¿a qué rubro se dedica tu negocio?")
+    ok = await enviar_lista(numero, cuerpo, "Elegir rubro", [(f"rubro:{k}", n) for k, n in negocio.RUBROS])
+    negocio.transaccion(numero, lambda e: negocio.log_chat(e, "bot", cuerpo + "\n[Lista de rubros]" + ("" if ok else AVISO_NO_ENTREGADO)))
+
+
+# Prefijos con los que la gente responde «¿cómo se llama tu negocio?» (se comparan sin mayúsculas ni tildes).
+_PREFIJO_NOMBRE = re.compile(
+    r"nombre\s*:|(?:mi\s+(?:negocio|tienda|local)\s+(?:se\s+llama|es)|el\s+nombre\s+es|se\s+llama|somos|es)(?![a-z0-9])")
+_COMILLAS = " \t\"'“”„«»‘’`"
+
+
+def _sin_tildes(texto: str) -> str:
+    """Minúsculas y sin tildes, con el MISMO largo que el original (para cortar el original por índice)."""
+    return "".join(unicodedata.normalize("NFD", c)[0].lower() for c in unicodedata.normalize("NFC", texto))
+
+
+def limpiar_nombre(texto: str) -> str:
+    """«Se llama CoffePe.» -> «CoffePe». Quita el prefijo de cortesía, comillas y punto final; máx. 60 caracteres."""
+    t = unicodedata.normalize("NFC", "".join(ch for ch in texto if ch.isprintable())).strip(_COMILLAS)[:200]
+    m = _PREFIJO_NOMBRE.match(_sin_tildes(t))
+    if m:
+        t = t[m.end():].lstrip(" \t:,-").strip(_COMILLAS)
+    for _ in range(3):  # comillas y punto final, en cualquier orden («CoffePe».)
+        t = t.strip(_COMILLAS)
+        if t.endswith(".") and not re.search(r"(?:^|[\s.])[A-Za-z]\.$", t):  # conserva siglas como «S.A.»
+            t = t[:-1]
+    return t.strip(_COMILLAS)[:60].strip()
+
+
+async def _onboarding(numero: str, etapa: str | None, tipo: str, texto: str, boton: str) -> None:
+    if etapa == "rubro":
+        clave = boton.split(":", 1)[1] if boton.startswith("rubro:") else _rubro_por_texto(texto)
+        if clave in negocio.PLANTILLAS:
+            _log_entrada(numero, "boton", f"Rubro: {negocio.NOMBRE_RUBRO[clave]}")
+            negocio.transaccion(numero, lambda e: negocio.aplicar_rubro(e, clave))
+            await _decir(numero, f"Perfecto, *{negocio.NOMBRE_RUBRO[clave]}* ✅\n\n¿Cómo se llama tu negocio?")
+        else:
+            if texto:
+                _log_entrada(numero, "texto", texto)
+            await _pedir_rubro(numero, reintento=True)
+        return
+    if etapa == "nombre":
+        if tipo != "text":
+            await _decir(numero, "Escríbeme el nombre de tu negocio en un mensaje de texto 🙂")
+            return
+        limpio = limpiar_nombre(texto)
+        if len(limpio) < 2:  # vacío o solo un prefijo («Se llama»): se pide de nuevo
+            await _decir(numero, "No logré leer el nombre 🙂 Escríbeme solo cómo se llama tu negocio, por ejemplo: Café Don Pepe")
+            return
+        _log_entrada(numero, "texto", "".join(ch for ch in texto if ch.isprintable()).strip()[:200])
+        rubro = negocio.transaccion(numero, lambda e: (e["perfil"].update(nombre=limpio, etapa="listo"), e["perfil"]["rubro"])[1])
+        await _decir(numero, f"¡Listo, *{limpio}*! 🎉 Ya conozco tu rubro.\n\nAhora escríbeme como hablas, por ejemplo:\n"
+                             f"{EJEMPLOS.get(rubro, EJEMPLOS['otro'])}\n\n"
+                             "También entiendo *notas de voz* y *fotos* de boletas, cuadernos o estantes. "
+                             "Si una boleta es ambigua, te preguntaré qué es.\n\n"
+                             "📊 Escribe *panel* y te envío tu tablero en vivo para verlo en el navegador.")
+        return
+    # Primera vez (o documento antiguo sin perfil): saludo y lista de rubros
+    negocio.transaccion(numero, lambda e: e["perfil"].update(etapa="rubro"))
+    _log_entrada(numero, "texto" if tipo == "text" else tipo, texto or "(mensaje)")
+    await _pedir_rubro(numero)
+
+
+async def procesar(m: dict[str, Any], consultar: Consultar) -> None:
+    numero = str(m.get("from", ""))
+    try:
+        if not _autorizado(numero):
+            log.warning("Mensaje de número no autorizado ignorado")
+            return
+        if _excede_limite(numero):
+            await enviar_texto(numero, "Vas muy rápido 😅 Espera un momento y vuelve a escribirme.")
+            return
+        mid = str(m.get("id", ""))
+        limite = _entero_env("CUOTA_DIA", 150)
+        estado = negocio.transaccion(numero, lambda e: _admitir(e, mid, limite))
+        if estado == "dup":
+            return  # reintento de Meta
+        if estado == "cuota":
+            await enviar_texto(numero, f"Llegaste al límite de {limite} mensajes de hoy 🙏 Mañana puedes seguir. "
+                                       "(Es un tope de la demo para cuidar los costos de IA.)")
+            return
+
+        tipo = m.get("type")
+        inter = m.get("interactive") or {}
+        boton = str((inter.get("button_reply") or inter.get("list_reply") or {}).get("id", ""))
+        texto = str((m.get("text") or {}).get("body", ""))[:1000] if tipo == "text" else ""
+
+        if tipo == "text" and texto.strip().lower() == "/reiniciar":  # volver a empezar (útil en demos)
+            _log_entrada(numero, "texto", "/reiniciar")
+            negocio.transaccion(numero, lambda e: e.__setitem__("pendiente_reinicio", int(time.time() * 1000)))
+            await _decir_botones(numero, "⚠️ Esto borra tus productos, ventas y fiados y vuelve a empezar. ¿Seguro?",
+                                 [("reiniciar:si", "Sí, borrar todo"), ("reiniciar:no", "Cancelar")])
+            return
+        if boton == "reiniciar:no":
+            negocio.transaccion(numero, lambda e: e.__setitem__("pendiente_reinicio", None))
+            await _decir(numero, "Listo, no borré nada 👍")
+            return
+        if boton == "reiniciar:si":
+            if negocio.transaccion(numero, _reiniciar_si_vigente):
+                await _onboarding(numero, None, "text", "", "")
+            else:
+                await _decir(numero, "Ese pedido de reinicio venció y no borré nada 👍 "
+                                     "Si de verdad quieres empezar de cero, escribe */reiniciar* de nuevo.")
+            return
+
+        est = negocio.snapshot(numero)
+        etapa = est["perfil"].get("etapa")
+        if etapa != "listo":
+            await _onboarding(numero, etapa, tipo or "", texto, boton)
+            return
+
+        if tipo == "text":
+            cmd = " ".join(texto.lower().split())
+            if cmd in CMD_PANEL or cmd in CMD_PANEL_NUEVO:
+                await _enviar_panel(numero, revocar=cmd in CMD_PANEL_NUEVO)
+                return
+            if cmd in CMD_AYUDA:
+                _log_entrada(numero, "texto", texto)
+                await _decir(numero, AYUDA)
+                return
+        if tipo == "interactive":
+            await _confirmar(numero, boton)
+            return
+        if tipo not in ("text", "image", "audio"):
+            await _decir(numero, "Por ahora entiendo texto, notas de voz y fotos 🙂")
+            return
+
+        media = None
+        if tipo != "text":
+            bloque = m.get(tipo) or {}
+            texto = str(bloque.get("caption", ""))[:1000]
+            media = await descargar_media(str(bloque.get("id", "")))
+
+        catalogo, fiados = negocio.contexto_para_ia(est)
+        perfil = {**est["perfil"], "rubro_nombre": negocio.NOMBRE_RUBRO.get(est["perfil"].get("rubro") or "")}
+        r = await consultar(texto=texto, catalogo=catalogo, fiados=fiados, media=media, perfil=perfil)
+        await _responder(numero, r, "voz" if tipo == "audio" else "foto" if tipo == "image" else "texto", texto)
+    except Exception:  # noqa: BLE001 - el dueño siempre recibe una respuesta amable
+        log.exception("Error procesando mensaje de WhatsApp")
+        if _autorizado(numero):
+            await enviar_texto(numero, "⚠️ No pude procesar tu mensaje ahora. Inténtalo de nuevo en un momento.")
+
+
+CMD_PANEL = {"panel", "/panel", "mi panel", "ver panel", "tablero"}
+CMD_PANEL_NUEVO = {"panel nuevo", "/panel nuevo", "nuevo panel"}
+CMD_AYUDA = {"ayuda", "/ayuda", "help", "menu", "menú"}
+AYUDA = ("Así me usas 👇\n"
+         "• Escríbeme como hablas: «vendí 3 aceites y fié 2 fideos a Don Pedro»\n"
+         "• Mándame una *nota de voz* o una *foto* de tu boleta, cuaderno o estante\n"
+         "• *panel*: tu tablero en vivo en el navegador\n"
+         "• *panel nuevo*: invalida los enlaces anteriores y te da uno nuevo\n"
+         "• */reiniciar*: borrar todo y empezar de cero")
+
+
+VIGENCIA_REINICIO_MS = 5 * 60 * 1000
+
+
+def _reiniciar_si_vigente(est: dict[str, Any]) -> bool:
+    """Borra solo si el dueño pidió /reiniciar hace menos de 5 minutos. Consume el pedido en cualquier caso."""
+    ts = est.get("pendiente_reinicio")
+    est["pendiente_reinicio"] = None
+    ahora = int(time.time() * 1000)
+    if not isinstance(ts, (int, float)) or isinstance(ts, bool) or not 0 <= ahora - ts < VIGENCIA_REINICIO_MS:
+        return False
+    negocio.reiniciar(est)
+    return True
+
+
+def _admitir(est: dict[str, Any], mid: str, limite: int) -> str:
+    """Un solo paso transaccional: descarta reintentos de Meta y aplica el tope diario de la tienda."""
+    if not _marcar_visto(est, mid):
+        return "dup"
+    return "ok" if negocio.usar_cuota(est, limite) else "cuota"
+
+
+def _generacion(est: dict[str, Any], revocar: bool) -> int:
+    if revocar:
+        est["panel_gen"] += 1  # los enlaces anteriores dejan de valer
+    return int(est["panel_gen"])
+
+
+async def _enviar_panel(numero: str, revocar: bool) -> None:
+    """Enlace personal al panel: token firmado en el fragmento (#t=…), que nunca viaja al servidor."""
+    _log_entrada(numero, "texto", "panel nuevo" if revocar else "panel")
+    base = _env("PUBLIC_URL").rstrip("/")
+    if not acceso.disponible() or not base.startswith("https://"):
+        await _decir(numero, "El panel web todavía no está activado en este servidor.")
+        return
+    gen = negocio.transaccion(numero, lambda e: _generacion(e, revocar))
+    url = f"{base}/panel.html#t={acceso.crear_token(numero, gen)}"
+    cabecera = "🔄 Listo, el enlace anterior ya no funciona." if revocar else "📊 *Tu panel en vivo*"
+    await _decir(numero, f"{cabecera}\n{url}\n\nEs personal: no lo compartas. Vence en 7 días. "
+                         "Si lo compartiste por error, escribe *panel nuevo*.",
+                 visible="🔗 Enlace personal al panel enviado (vence en 7 días)")
+
+
+def _marcar_visto(est: dict[str, Any], mid: str) -> bool:
+    if mid and mid in est["vistos"]:
+        return False
+    est["vistos"] = (est["vistos"] + [mid])[-200:]
+    return True
+
+
+def _registrar_entrada(est: dict[str, Any], r: dict[str, Any], origen: str, texto: str) -> None:
+    tr = (r.get("transcripcion") or "").strip()
+    if origen == "voz":
+        visible = f"🎤 Nota de voz: «{tr}»" if tr else "🎤 Nota de voz"
+    elif origen == "foto":
+        visible = "📷 Foto" + (f": {texto}" if texto else "") + (f"\nLeí: {tr}" if tr else "")
+    else:
+        visible = texto
+    negocio.log_chat(est, "dueno", visible, origen)
+    negocio.log_traza(est, r, origen)
+
+
+async def _responder(numero: str, r: dict[str, Any], origen: str, texto_in: str = "") -> None:
+    ops, conf, bol = r.get("operaciones", []), r.get("confirmacion"), r.get("boleta")
+    negocio.transaccion(numero, lambda e: _registrar_entrada(e, r, origen, texto_in))
+    if r.get("intencion") == "consulta" and not ops and not bol:
+        est = negocio.snapshot(numero)
+        pie = negocio.resumen(est)
+        await _decir(numero, (r.get("respuesta") + "\n\n" if r.get("respuesta") else "") + pie)
+        return
+    partes: list[str] = []
+    if ops:
+        lineas, _ = negocio.transaccion(numero, lambda e: negocio.aplicar_ops(e, ops, origen))
+        partes.append((r.get("respuesta") or "✅ Listo, ya lo anoté:") + "\n" + "\n".join(lineas))
+        est = negocio.snapshot(numero)
+        for a in est["alertas"][: len(ops)]:
+            if time.time() * 1000 - a["ts"] < 5000:
+                partes.append(f"⚠️ {a['texto']}")
+    if partes:
+        await _decir(numero, "\n\n".join(dict.fromkeys(partes)))
+    if bol:
+        pend = {"tipo": "boleta", **bol}
+        negocio.transaccion(numero, lambda e: e.__setitem__("pendiente", pend))
+        sug = {"compra": "una *compra de mercadería*", "gasto": "un *gasto del negocio*", "venta": "una *venta tuya*"}[bol["sugerencia"]]
+        det = f"\n{bol['resumen']}" if bol.get("resumen") else ""
+        await _decir_botones(
+            numero,
+            f"🧾 Leí una boleta de *{bol['comercio']}* por {negocio.fmt(bol['total'])}.{det}\n\n"
+            f"Creo que es {sug}. ¿Cómo la registro?",
+            [("bol:compra", "Compra (stock)"), ("bol:gasto", "Gasto del negocio"), ("bol:venta", "Fue una venta")])
+    elif conf:
+        negocio.transaccion(numero, lambda e: e.__setitem__("pendiente", {"accion": conf["accion"], "opciones": conf["opciones"]}))
+        await _decir_botones(numero, conf["pregunta"], [(f"conf:{i}", o["etiqueta"]) for i, o in enumerate(conf["opciones"])])
+    elif not partes:
+        await _decir(numero, (r.get("respuesta") or "No encontré ventas, gastos ni fiados en tu mensaje.")
+                     + "\nPrueba: «vendí 3 aceites y fié 2 fideos a Don Pedro».")
+
+
+def _ops_boleta(p: dict[str, Any], eleccion: str) -> list[dict[str, Any]]:
+    items, total, comercio = p.get("items") or [], float(p.get("total") or 0), str(p.get("comercio") or "Comercio")
+    if eleccion == "compra":
+        if items:
+            return [{"tipo": "compra", "proveedor": comercio, "items": items, "total": total}]
+        return [{"tipo": "gasto", "concepto": f"Compra en {comercio}"[:60], "monto": total}]
+    if eleccion == "venta":
+        if items:
+            return [{"tipo": "venta", "producto": it["producto"], "cantidad": it["cantidad"]} for it in items]
+        return [{"tipo": "ingreso", "concepto": (p.get("resumen") or f"Boleta {comercio}")[:60], "monto": total}]
+    return [{"tipo": "gasto", "concepto": comercio[:60], "monto": total}]
+
+
+async def _confirmar(numero: str, boton_id: str) -> None:
+    if boton_id.startswith("bol:"):
+        eleccion = boton_id.split(":", 1)[1]
+
+        def resolver_boleta(e: dict[str, Any]) -> list[str] | None:
+            p = e.get("pendiente")
+            if eleccion not in ("compra", "gasto", "venta") or not p or p.get("tipo") != "boleta":
+                return None
+            e["pendiente"] = None
+            lineas, _ = negocio.aplicar_ops(e, _ops_boleta(p, eleccion), "boleta")
+            negocio.log_chat(e, "dueno", f"🔘 Es: {eleccion}", "boton")
+            return lineas
+
+        lineas = negocio.transaccion(numero, resolver_boleta)
+        await _decir(numero, "✅ Registrado:\n" + "\n".join(lineas) if lineas else "Esa boleta ya no está pendiente.")
+        return
+    if not boton_id.startswith("conf:"):
+        return
+
+    def resolver(e: dict[str, Any]) -> list[str] | None:
+        p = e.get("pendiente")
+        try:
+            op = p["opciones"][int(boton_id.split(":", 1)[1])]
+        except (TypeError, KeyError, ValueError, IndexError):
+            return None
+        e["pendiente"] = None
+        acc = p["accion"]
+        lineas, _ = negocio.aplicar_ops(e, [{"tipo": acc["tipo"], "producto": op["producto"],
+                                             "cantidad": acc["cantidad"], "cliente": acc.get("cliente")}], "confirmación")
+        negocio.log_chat(e, "dueno", f"🔘 {op.get('etiqueta') or 'Opción elegida'}", "boton")
+        return lineas
+
+    lineas = negocio.transaccion(numero, resolver)
+    await _decir(numero, "✅ Confirmado:\n" + "\n".join(lineas) if lineas else "Esa confirmación ya no está vigente.")

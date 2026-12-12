@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GemMype Demo</title>
+<meta name="claude:search" content="Demo interactiva de GemMype, un copiloto con agentes de IA para bodegas y pequeños negocios. Se envían notas de voz, fotos de boletas, cuadernos y estantes por un chat tipo mensajería y se ve cómo los agentes los convierten en ventas, fiados, inventario y alertas. Incluye un panel del dueño con indicadores, inventario e historial, y un modo sin conexión con cola local.">
+<meta name="description" content="Demo simulada de GemMype: chat multimodal, agentes de IA y panel de control para Mypes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f3f5f2; --panel:#ffffff; --panel-2:#f8faf8; --text:#16201b; --muted:#5b6a62; --line:#e1e7e2;
+  --accent:#0e8a5f; --accent-soft:#e3f4ec; --gemini:#1a62d6; --gemini-soft:#e6eefc;
+  --warn:#a85d06; --warn-soft:#fdf1e1; --danger:#c0392b; --danger-soft:#fbe7e4;
+  --chat-bg:#ece5dc; --bubble-in:#ffffff; --bubble-out:#d8f8cf; --chat-head:#0f6e4c;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0d1210; --panel:#151c19; --panel-2:#1a2320; --text:#e5ece8; --muted:#97a69e; --line:#26312c;
+    --accent:#34c48b; --accent-soft:#16352a; --gemini:#7aa7ff; --gemini-soft:#1a2740;
+    --warn:#f0a94b; --warn-soft:#3a2a14; --danger:#ff7b6b; --danger-soft:#3d1d19;
+    --chat-bg:#0b1410; --bubble-in:#1e2b27; --bubble-out:#14503a; --chat-head:#12382b;
+    --shadow:0 1px 2px rgba(0,0,0,.4);
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0d1210; --panel:#151c19; --panel-2:#1a2320; --text:#e5ece8; --muted:#97a69e; --line:#26312c;
+  --accent:#34c48b; --accent-soft:#16352a; --gemini:#7aa7ff; --gemini-soft:#1a2740;
+  --warn:#f0a94b; --warn-soft:#3a2a14; --danger:#ff7b6b; --danger-soft:#3d1d19;
+  --chat-bg:#0b1410; --bubble-in:#1e2b27; --bubble-out:#14503a; --chat-head:#12382b;
+  --shadow:0 1px 2px rgba(0,0,0,.4);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+input{font:inherit;color:inherit}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{display:flex;align-items:center;gap:10px}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--gemini));display:grid;place-items:center;color:#fff;font-weight:700}
+.brand h1{font-size:17px;margin:0;letter-spacing:-.01em}
+.brand small{display:block;color:var(--muted);font-size:12px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:11px;padding:3px 8px;border-radius:999px;background:var(--panel-2);border:1px solid var(--line);color:var(--muted)}
+.controls{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:transparent;padding:6px 10px;font-size:12.5px}
+.seg button.on{background:var(--accent);color:#fff}
+.seg button.on.g{background:var(--gemini)}
+.seg button:disabled{opacity:.45;cursor:not-allowed}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:6px 10px;font-size:12.5px}
+.btn:hover{border-color:var(--muted)}
+.btn.off{background:var(--warn-soft);border-color:var(--warn);color:var(--warn)}
+.badge{font-size:11.5px;padding:3px 8px;border-radius:999px;display:inline-flex;gap:5px;align-items:center}
+.badge.ok{background:var(--accent-soft);color:var(--accent)}
+.badge.bad{background:var(--danger-soft);color:var(--danger)}
+.badge.muted{background:var(--panel-2);color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:currentColor}
+
+.layout{display:grid;grid-template-columns:390px minmax(300px,1fr) minmax(380px,1.35fr);gap:16px;padding:16px 20px;align-items:start}
+@media (max-width:1240px){.layout{grid-template-columns:390px 1fr}.col-dash{grid-column:1 / -1}}
+@media (max-width:780px){.layout{grid-template-columns:1fr;padding:12px 16px}.controls{margin-left:0}}
+
+/* Teléfono */
+.phone{background:var(--chat-bg);border-radius:22px;overflow:hidden;border:1px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;height:min(780px,calc(100vh - 110px));min-height:560px;position:sticky;top:16px}
+@media (max-width:780px){.phone{position:static;height:640px}}
+.phone-head{background:var(--chat-head);color:#fff;padding:12px 14px;display:flex;gap:10px;align-items:center}
+.avatar{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.2);display:grid;place-items:center;font-weight:700}
+.phone-head b{display:block;font-size:14.5px}
+.phone-head span{font-size:12px;opacity:.85}
+.msgs{flex:1;overflow-y:auto;padding:12px 10px;display:flex;flex-direction:column;gap:6px}
+.b{max-width:86%;padding:7px 9px 5px;border-radius:10px;box-shadow:0 1px 1px rgba(0,0,0,.08);white-space:pre-wrap;word-wrap:break-word;font-size:13.5px}
+.b.yo{align-self:flex-end;background:var(--bubble-out);border-top-right-radius:3px}
+.b.bot{align-self:flex-start;background:var(--bubble-in);border-top-left-radius:3px}
+.b img{display:block;max-width:100%;border-radius:7px;margin-bottom:4px}
+.b .meta{font-size:10.5px;color:var(--muted);text-align:right;margin-top:2px}
+.b .det{margin-top:6px;padding:6px 8px;border-radius:7px;background:var(--panel-2);font-size:12.5px;border-left:3px solid var(--accent)}
+.b .al{margin-top:6px;padding:6px 8px;border-radius:7px;background:var(--warn-soft);color:var(--warn);font-size:12.5px}
+.b .edge{font-size:11px;color:var(--muted)}
+.b .opts{display:flex;flex-direction:column;gap:5px;margin-top:7px}
+.b .opts button{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px;color:var(--gemini);font-weight:600}
+.b .opts button:disabled{opacity:.5;cursor:default}
+.voice{display:flex;align-items:center;gap:8px;min-width:210px}
+.voice .play{width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:11px;flex:none}
+.wave{display:flex;gap:2px;align-items:center;height:24px;flex:1}
+.wave i{width:3px;border-radius:2px;background:var(--muted);opacity:.7}
+.tr{font-size:12px;color:var(--muted);font-style:italic;margin-top:4px}
+.sys{align-self:center;font-size:11.5px;background:var(--panel);color:var(--muted);padding:4px 10px;border-radius:8px;text-align:center;max-width:90%}
+.quick{display:flex;gap:6px;overflow-x:auto;padding:8px 10px 2px;background:var(--chat-bg)}
+.quick button{flex:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:5px 10px;font-size:12px}
+.quick button:hover{border-color:var(--accent)}
+.inbar{display:flex;gap:6px;padding:8px;background:var(--chat-bg);align-items:center}
+.inbar input[type=text]{flex:1;min-width:0;border:0;border-radius:999px;padding:10px 14px;background:var(--panel);outline:none}
+.round{width:40px;height:40px;border-radius:50%;border:0;display:grid;place-items:center;flex:none;font-size:16px}
+.round.main{background:var(--accent);color:#fff}
+.round.rec{background:var(--danger);color:#fff;animation:pulse 1s infinite}
+.round.att{background:var(--panel);color:var(--muted)}
+@keyframes pulse{50%{opacity:.6}}
+
+/* Paneles */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:14px 16px;margin-bottom:16px}
+.card h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card h2 .btn{text-transform:none;letter-spacing:0}
+.step{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:10px 0;border-top:1px dashed var(--line)}
+.step:first-of-type{border-top:0}
+.ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:14px;background:var(--panel-2);border:1px solid var(--line)}
+.step.activo .ic{border-color:var(--gemini);animation:pulse 1s infinite}
+.step.ok .ic{background:var(--accent-soft);border-color:transparent}
+.step.cola .ic{background:var(--warn-soft);border-color:transparent}
+.step.error .ic{background:var(--danger-soft);border-color:transparent}
+.step.pendiente{opacity:.45}
+.step b{font-size:13px}
+.step .who{font-size:11px;color:var(--muted)}
+.step .d{font-size:12.5px;margin-top:3px;white-space:pre-wrap}
+code,.code{font-family:ui-monospace,"Cascadia Code",Consolas,monospace;font-size:11.5px}
+.code{display:block;background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:7px 9px;margin-top:6px;white-space:pre-wrap;color:var(--gemini)}
+.empty{color:var(--muted);font-size:13px;padding:6px 0}
+
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:560px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi span{font-size:11.5px;color:var(--muted);display:block}
+.kpi b{font-size:19px;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.kpi small{font-size:11px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:11.5px;padding:4px 6px;border-bottom:1px solid var(--line)}
+td{padding:6px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+tr.flash td{animation:flash 1.6s}
+@keyframes flash{0%{background:var(--gemini-soft)}100%{background:transparent}}
+.bar{height:6px;border-radius:3px;background:var(--panel-2);overflow:hidden;min-width:60px}
+.bar i{display:block;height:100%;background:var(--accent)}
+.bar.low i{background:var(--danger)}
+.tag{font-size:10.5px;padding:1px 6px;border-radius:6px;font-weight:600}
+.t-venta{background:var(--accent-soft);color:var(--accent)}
+.t-fiado{background:var(--gemini-soft);color:var(--gemini)}
+.t-compra,.t-gasto{background:var(--danger-soft);color:var(--danger)}
+.t-abono{background:var(--accent-soft);color:var(--accent)}
+.t-ajuste{background:var(--panel-2);color:var(--muted)}
+.t-low{background:var(--danger-soft);color:var(--danger)}
+.list{display:flex;flex-direction:column;gap:6px;max-height:300px;overflow-y:auto}
+.mv{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font-size:12.5px;padding:5px 0;border-bottom:1px solid var(--line)}
+.mv small{color:var(--muted);display:block;font-size:11px}
+.num{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.alert{font-size:12.5px;padding:7px 9px;border-radius:8px;background:var(--warn-soft);color:var(--warn)}
+.hbar{display:grid;grid-template-columns:110px 1fr 70px;gap:8px;align-items:center;font-size:12px;margin:5px 0}
+.hbar .track{height:10px;background:var(--panel-2);border-radius:5px;overflow:hidden}
+.hbar .track i{display:block;height:100%;background:var(--accent);border-radius:5px}
+.note{font-size:12px;color:var(--muted);margin-top:8px}
+.cfg{display:flex;gap:6px;align-items:center;font-size:12px}
+.cfg input{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:5px 8px;width:190px}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+/* =====================================================================
+   GemMype · Demo
+   - Frontend React (sin build: React UMD + htm) que simula el canal de
+     WhatsApp, visualiza los agentes y muestra el dashboard del dueño.
+   - Modo "Simulado": funciona sin internet ni claves (parser local +
+     escenarios de ejemplo).
+   - Modo "Gemini en vivo": envía el mensaje al backend FastAPI, que usa
+     Gemini (multimodal + Function Calling) y devuelve operaciones.
+   ===================================================================== */
+const { useState, useEffect, useRef } = React;
+const html = htm.bind(React.createElement);
+
+const LS_ESTADO = 'gemmype_estado_v1';
+const LS_CFG = 'gemmype_cfg_v1';
+
+/* ---------- Utilidades ---------- */
+const uid = () => Math.random().toString(36).slice(2, 10);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const fmt = (n) => 'S/ ' + (Number(n) || 0).toFixed(2);
+const kb = (b) => (b >= 1048576 ? (b / 1048576).toFixed(2) + ' MB' : Math.round(b / 1024) + ' KB');
+const hora = (ts) => new Date(ts).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' });
+const esHoy = (ts) => new Date(ts).toDateString() === new Date().toDateString();
+const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const lsGet = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* sin almacenamiento */ } };
+const blobADataURL = (b) => new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+
+/* ---------- Estado inicial del negocio (bodega ficticia) ---------- */
+function estadoInicial() {
+  const ahora = Date.now();
+  const inventario = {
+    arroz:   { nombre: 'Arroz', unidad: 'saco 5 kg', precio: 22.0, costo: 18.5, stock: 14, minimo: 5, claves: ['arroz'] },
+    leche:   { nombre: 'Leche evaporada', unidad: 'caja', precio: 4.8, costo: 3.9, stock: 30, minimo: 10, claves: ['leche'] },
+    aceite:  { nombre: 'Aceite vegetal', unidad: 'botella 1 L', precio: 9.5, costo: 8.2, stock: 8, minimo: 6, claves: ['aceite'] },
+    azucar:  { nombre: 'Azúcar rubia', unidad: 'bolsa 1 kg', precio: 4.2, costo: 3.5, stock: 12, minimo: 8, claves: ['azucar'] },
+    huevos:  { nombre: 'Huevos', unidad: 'jaba x30', precio: 15.0, costo: 12.5, stock: 5, minimo: 3, claves: ['huevo', 'jaba'] },
+    fideos:  { nombre: 'Fideos', unidad: 'paquete 500 g', precio: 3.2, costo: 2.4, stock: 25, minimo: 10, claves: ['fideo', 'tallarin'] },
+    gaseosa: { nombre: 'Gaseosa', unidad: 'botella 3 L', precio: 10.5, costo: 8.6, stock: 9, minimo: 6, claves: ['gaseosa'] },
+  };
+  const m = (h, o) => ({ id: uid(), ts: ahora - h * 3600e3, origen: 'texto', ...o });
+  return {
+    inventario,
+    fiados: { 'Don Pedro': 40 },
+    movimientos: [
+      m(0.6, { tipo: 'venta', descripcion: '4 × Fideos', monto: 12.8, margen: 3.2, producto: 'fideos', cantidad: 4 }),
+      m(1.4, { tipo: 'venta', descripcion: '1 × Arroz', monto: 22, margen: 3.5, producto: 'arroz', cantidad: 1 }),
+      m(2.1, { tipo: 'venta', descripcion: '6 × Leche evaporada', monto: 28.8, margen: 5.4, producto: 'leche', cantidad: 6 }),
+      m(26, { tipo: 'fiado', descripcion: 'Don Pedro: 2 × Gaseosa + 1 × Arroz', monto: 40, margen: 7.3, cliente: 'Don Pedro' }),
+    ],
+    alertas: [],
+    chat: [{ id: uid(), de: 'sys', texto: 'Hoy · Bodega de ejemplo conectada a GemMype', ts: ahora }],
+    cola: [],
+  };
+}
+
+/* ---------- Motor de negocio: aplica operaciones (equivale a escribir en Firestore) ---------- */
+function aplicarOps(est0, ops, origen) {
+  const est = structuredClone(est0);
+  const inv = est.inventario;
+  const lineas = [], alertas = [], tocados = new Set();
+  let docs = 0;
+  const mov = (o) => { est.movimientos.unshift({ id: uid(), ts: Date.now(), origen, ...o }); docs++; };
+
+  for (const op of ops) {
+    const p = op.producto ? inv[op.producto] : null;
+    switch (op.tipo) {
+      case 'venta':
+      case 'fiado': {
+        if (!p) { lineas.push(`⚠️ Producto no reconocido: ${op.producto}`); break; }
+        const q = op.cantidad, precio = op.precio_unit ?? p.precio, monto = +(q * precio).toFixed(2);
+        if (q > p.stock) alertas.push(`Se registraron ${q} de ${p.nombre}, pero el stock era ${p.stock}. Revisa el conteo.`);
+        p.stock = Math.max(0, p.stock - q); tocados.add(op.producto);
+        const margen = +((precio - p.costo) * q).toFixed(2);
+        if (op.tipo === 'venta') {
+          mov({ tipo: 'venta', descripcion: `${q} × ${p.nombre}`, monto, margen, producto: op.producto, cantidad: q });
+          lineas.push(`🛒 Venta: ${q} × ${p.nombre} = ${fmt(monto)}`);
+        } else {
+          const c = op.cliente || 'Cliente sin nombre';
+          est.fiados[c] = +((est.fiados[c] || 0) + monto).toFixed(2);
+          mov({ tipo: 'fiado', descripcion: `${c}: ${q} × ${p.nombre}`, monto, margen, producto: op.producto, cantidad: q, cliente: c });
+          lineas.push(`📒 Fiado a ${c}: ${q} × ${p.nombre} = ${fmt(monto)} (debe ${fmt(est.fiados[c])})`);
+        }
+        docs++;
+        break;
+      }
+      case 'compra': {
+        let total = 0; const det = [];
+        for (const it of op.items || []) {
+          const pi = inv[it.producto]; if (!pi) continue;
+          pi.stock += it.cantidad; if (it.costo_unit) pi.costo = it.costo_unit;
+          total += it.cantidad * (it.costo_unit ?? pi.costo);
+          det.push(`${it.cantidad} ${pi.nombre}`); tocados.add(it.producto);
+        }
+        const t = +(op.total ?? total).toFixed(2);
+        mov({ tipo: 'compra', descripcion: `${op.proveedor || 'Proveedor'}: ${det.join(', ')}`, monto: t });
+        lineas.push(`🧾 Compra a ${op.proveedor || 'proveedor'}: ${det.join(', ')} = ${fmt(t)} · stock actualizado`);
+        break;
+      }
+      case 'gasto':
+        mov({ tipo: 'gasto', descripcion: op.concepto || 'Gasto', monto: op.monto });
+        lineas.push(`💸 Gasto: ${op.concepto || 'sin concepto'} = ${fmt(op.monto)}`);
+        break;
+      case 'abono': {
+        const c = op.cliente || 'Cliente';
+        const nuevo = Math.max(0, +((est.fiados[c] || 0) - op.monto).toFixed(2));
+        if (nuevo === 0) delete est.fiados[c]; else est.fiados[c] = nuevo;
+        mov({ tipo: 'abono', descripcion: `${c} pagó su fiado`, monto: op.monto, cliente: c });
+        lineas.push(`💵 ${c} pagó ${fmt(op.monto)} · saldo pendiente ${fmt(nuevo)}`);
+        break;
+      }
+      case 'ajuste': {
+        if (!p) break;
+        const antes = p.stock; p.stock = op.cantidad; tocados.add(op.producto);
+        mov({ tipo: 'ajuste', descripcion: `Conteo ${p.nombre}: ${antes} → ${op.cantidad}`, monto: 0 });
+        lineas.push(`📦 Conteo de estante: ${p.nombre} ${antes} → ${op.cantidad}`);
+        break;
+      }
+    }
+  }
+  for (const k of tocados) {
+    const p = inv[k];
+    if (p.stock <= p.minimo) alertas.push(`Stock bajo: ${p.nombre} (quedan ${p.stock}, mínimo ${p.minimo}). ¿Hago el pedido al proveedor?`);
+  }
+  est.alertas = [...alertas.map((t) => ({ id: uid(), ts: Date.now(), texto: t })), ...est.alertas].slice(0, 15);
+  return { est, lineas, alertas, docs };
+}
+
+/* Representación de las operaciones como llamadas a funciones (Function Calling) */
+function opsALlamadas(ops) {
+  const f = (n, a) => `${n}(${JSON.stringify(a)})`;
+  return ops.map((o) => {
+    switch (o.tipo) {
+      case 'venta': return f('registrar_venta', { producto: o.producto, cantidad: o.cantidad });
+      case 'fiado': return f('registrar_fiado', { cliente: o.cliente, producto: o.producto, cantidad: o.cantidad });
+      case 'compra': return f('registrar_compra', { proveedor: o.proveedor, items: (o.items || []).map((i) => `${i.cantidad} ${i.producto}`) });
+      case 'gasto': return f('registrar_gasto', { concepto: o.concepto, monto: o.monto });
+      case 'abono': return f('registrar_abono', { cliente: o.cliente, monto: o.monto });
+      case 'ajuste': return f('ajustar_stock', { producto: o.producto, cantidad_contada: o.cantidad });
+      default: return f(o.tipo, o);
+    }
+  });
+}
+
+function kpisHoy(est) {
+  const hoy = est.movimientos.filter((m) => esHoy(m.ts));
+  const s = (t) => hoy.filter((m) => t.includes(m.tipo)).reduce((a, m) => a + (m.monto || 0), 0);
+  const contado = s(['venta']), credito = s(['fiado']), gastos = s(['gasto', 'compra']), abonos = s(['abono']);
+  const margen = hoy.filter((m) => m.tipo === 'venta' || m.tipo === 'fiado').reduce((a, m) => a + (m.margen || 0), 0);
+  const porCobrar = Object.values(est.fiados).reduce((a, v) => a + v, 0);
+  return { contado, credito, ventas: contado + credito, gastos, abonos, caja: contado + abonos - gastos, margen, porCobrar };
+}
+
+function resumenConsulta(est) {
+  const k = kpisHoy(est);
+  const porProd = {};
+  est.movimientos.filter((m) => esHoy(m.ts) && m.producto && (m.tipo === 'venta' || m.tipo === 'fiado'))
+    .forEach((m) => { porProd[m.producto] = (porProd[m.producto] || 0) + m.cantidad; });
+  const top = Object.entries(porProd).sort((a, b) => b[1] - a[1])[0];
+  const deudores = Object.entries(est.fiados).sort((a, b) => b[1] - a[1]);
+  const bajos = Object.values(est.inventario).filter((p) => p.stock <= p.minimo).map((p) => `${p.nombre} (${p.stock})`);
+  let t = `📊 Resumen de hoy:\n• Vendiste ${fmt(k.ventas)} (${fmt(k.contado)} al contado y ${fmt(k.credito)} fiado)\n• Gastaste ${fmt(k.gastos)} · ganancia estimada ${fmt(k.margen)}`;
+  if (top) t += `\n• Lo más vendido: ${est.inventario[top[0]].nombre} (${top[1]})`;
+  t += deudores.length ? `\n\n🧾 Te deben ${fmt(k.porCobrar)}:\n` + deudores.map(([c, v]) => `• ${c}: ${fmt(v)}`).join('\n') : '\n\n🧾 Nadie te debe. ¡Bien!';
+  if (bajos.length) t += `\n\n⚠️ Por reponer: ${bajos.join(', ')}`;
+  return t;
+}
+
+/* ---------- Agente de Percepción/Orquestador SIMULADO (parser local) ---------- */
+const NUMS = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, docena: 12, quince: 15, veinte: 20, treinta: 30 };
+
+function detectarProducto(c, inv) {
+  for (const [k, p] of Object.entries(inv)) if (p.claves.some((x) => c.includes(x))) return k;
+  return null;
+}
+function detectarCantidad(c) {
+  const m = c.match(/\b(\d+)\b/); if (m) return parseInt(m[1], 10);
+  for (const w of c.split(/\s+/)) if (NUMS[w]) return NUMS[w];
+  return 1;
+}
+function detectarMonto(c) {
+  const m = c.match(/(?:s\/\.?\s*)(\d+(?:[.,]\d+)?)/) || c.match(/(\d+(?:[.,]\d+)?)\s*(?:soles|sol|lucas)/) || c.match(/(\d+(?:[.,]\d+)?)/);
+  return m ? parseFloat(m[1].replace(',', '.')) : null;
+}
+const TITULOS = { senora: 'Sra.', sra: 'Sra.', senor: 'Sr.', sr: 'Sr.', don: 'Don', dona: 'Doña', vecina: 'Vecina', vecino: 'Vecino' };
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
+function detectarCliente(orig) {
+  const re = /\b(?:a|para)\s+(?:la\s+|el\s+)?(?:(señora|senora|sra\.?|señor|senor|sr\.?|don|doña|dona|vecin[ao])\s+)?([a-záéíóúñ]+)/i;
+  const re2 = /^\s*(?:(señora|senora|sra\.?|señor|senor|sr\.?|don|doña|dona)\s+)?([a-záéíóúñ]+)\s+(?:me\s+)?(?:pag|abon|cancel)/i;
+  const m = orig.match(re2) || orig.match(re);
+  if (!m) return null;
+  const nombre = cap(m[2]);
+  if (['que', 'mi', 'su', 'credito', 'cuenta'].includes(norm(nombre))) return null;
+  const t = m[1] ? TITULOS[norm(m[1]).replace('.', '')] : null;
+  return t ? `${t} ${nombre}` : nombre;
+}
+function detectarVerbo(c) {
+  if (/\b(fie|fiado|fiar|al credito|le deje)\b/.test(c)) return 'fiado';
+  if (/\b(pago|abono|cancelo)\b/.test(c)) return 'abono';
+  if (/\b(vendi|vendimos|venta|se vendio|se vendieron)\b/.test(c)) return 'venta';
+  if (/\b(compre|gaste|pague)\b/.test(c)) return 'gasto';
+  if (/\b(quedan|queda|hay|conte)\b/.test(c)) return 'ajuste';
+  return null;
+}
+
+function parseTexto(texto, est) {
+  const t = norm(texto);
+  const pregunta = /[¿?]/.test(texto) || /^\s*(cuanto|quien|como voy|como va|resumen|reporte|dame)/.test(t);
+  if (pregunta && /(cuanto|quien|resumen|como voy|como va|reporte|debe)/.test(t)) {
+    return { intencion: 'consulta', consulta: true, ops: [], percepcion: 'Consulta del dueño sobre el estado del negocio.' };
+  }
+  const partes = texto.split(/\s*(?:,|;|\.\s|\by\b|\btambién\b)\s*/i).filter((s) => s && s.trim().length > 1);
+  const ops = []; let verbo = null; let confirmacion = null;
+  for (const orig of partes) {
+    const c = norm(orig);
+    const v = detectarVerbo(c); if (v) verbo = v;
+    if (!verbo) continue;
+    const prod = detectarProducto(c, est.inventario);
+    if (verbo === 'venta' || verbo === 'fiado') {
+      const cantidad = detectarCantidad(c);
+      const cliente = verbo === 'fiado' ? detectarCliente(orig) : null;
+      if (!prod) {
+        const cands = /grande/.test(c) ? ['gaseosa', 'arroz'] : ['gaseosa', 'aceite', 'leche'];
+        confirmacion = {
+          pregunta: `🤔 Entendí que ${verbo === 'venta' ? 'vendiste' : 'fiaste'} ${cantidad}, pero no sé de qué producto. ¿Cuál fue?`,
+          opciones: cands.map((k) => ({ etiqueta: `${est.inventario[k].nombre} (${est.inventario[k].unidad})`, ops: [{ tipo: verbo, producto: k, cantidad, cliente }] })),
+        };
+        continue;
+      }
+      ops.push({ tipo: verbo, producto: prod, cantidad, cliente: cliente || (verbo === 'fiado' ? 'Cliente sin nombre' : undefined) });
+    } else if (verbo === 'abono') {
+      const cliente = detectarCliente(orig); const monto = detectarMonto(c);
+      if (cliente && monto) ops.push({ tipo: 'abono', cliente, monto });
+    } else if (verbo === 'gasto') {
+      const monto = detectarMonto(c);
+      const con = (orig.match(/\b(?:en|de)\s+(.+)$/i) || [])[1];
+      if (monto) ops.push({ tipo: 'gasto', concepto: con ? con.replace(/\d+\s*soles?/i, '').trim() : 'Gasto del día', monto });
+    } else if (verbo === 'ajuste' && prod) {
+      ops.push({ tipo: 'ajuste', producto: prod, cantidad: detectarCantidad(c) });
+    }
+  }
+  const intencion = confirmacion && !ops.length ? 'ambigua' : [...new Set(ops.map((o) => o.tipo))].join(' + ') || 'desconocida';
+  return { intencion, ops, confirmacion, percepcion: `Texto interpretado: "${texto}"` };
+}
+
+/* ---------- Imágenes de ejemplo (dibujadas en el navegador) ---------- */
+async function lienzo(w, h, fn) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); await fn(g, w, h); return c;
+}
+function ruido(g, w, h, k) {
+  const id = g.getImageData(0, 0, w, h), d = id.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - 0.5) * k; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  g.putImageData(id, 0, 0);
+}
+const aBlob = (c, q = 0.95) => new Promise((r) => c.toBlob(r, 'image/jpeg', q));
+
+async function dibujarBoleta() {
+  const c = await lienzo(1800, 2400, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#6f6a62'); gr.addColorStop(1, '#4a463f');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.save(); g.translate(w / 2, h / 2); g.rotate(-0.035);
+    g.fillStyle = '#f7f4ec'; g.shadowColor = 'rgba(0,0,0,.4)'; g.shadowBlur = 40; g.fillRect(-640, -1020, 1280, 2040); g.shadowBlur = 0;
+    g.fillStyle = '#222'; g.textAlign = 'center';
+    g.font = 'bold 58px Consolas, monospace'; g.fillText('DISTRIBUIDORA EL SOL', 0, -880);
+    g.font = '38px Consolas, monospace'; g.fillText('Mayorista de abarrotes', 0, -820);
+    g.fillText('BOLETA DE VENTA · EJEMPLO', 0, -740); g.fillText('Fecha: ' + new Date().toLocaleDateString('es-PE'), 0, -680);
+    g.textAlign = 'left'; g.font = '42px Consolas, monospace';
+    const L = (y, a, b, cc, d) => { g.fillText(a, -580, y); g.fillText(b, -260, y); g.fillText(cc, 150, y); g.fillText(d, 380, y); };
+    g.fillText('-'.repeat(46), -580, -580);
+    L(-520, 'CANT', 'DESCRIPCIÓN', 'P.UNIT', 'TOTAL');
+    g.fillText('-'.repeat(46), -580, -460);
+    L(-380, '12', 'ACEITE VEG 1L', '8.20', '98.40');
+    L(-300, '20', 'AZUCAR RUBIA 1KG', '3.50', '70.00');
+    g.fillText('-'.repeat(46), -580, -200);
+    g.font = 'bold 56px Consolas, monospace'; g.fillText('TOTAL S/', 60, -110); g.fillText('168.40', 380, -110);
+    g.font = '36px Consolas, monospace'; g.textAlign = 'center'; g.fillText('¡Gracias por su compra!', 0, 80);
+    g.restore(); ruido(g, w, h, 22);
+  });
+  return aBlob(c);
+}
+async function dibujarCuaderno() {
+  try { await document.fonts.load('80px Caveat'); } catch { /* fuente opcional */ }
+  const c = await lienzo(1800, 2400, (g, w, h) => {
+    g.fillStyle = '#5b4a3a'; g.fillRect(0, 0, w, h);
+    g.save(); g.translate(w / 2, h / 2); g.rotate(0.025);
+    g.fillStyle = '#fbfaf3'; g.fillRect(-760, -1100, 1520, 2200);
+    g.strokeStyle = '#9fc3e6'; g.lineWidth = 3;
+    for (let y = -950; y < 1100; y += 110) { g.beginPath(); g.moveTo(-760, y); g.lineTo(760, y); g.stroke(); }
+    g.strokeStyle = '#e48b8b'; g.beginPath(); g.moveTo(-600, -1100); g.lineTo(-600, 1100); g.stroke();
+    g.fillStyle = '#1d3b8a'; g.font = '96px Caveat, "Segoe Print", cursive';
+    const lineas = ['Martes ' + new Date().toLocaleDateString('es-PE', { day: 'numeric', month: 'numeric' }), '3 fideos ......... 9.60', '2 gaseosas grandes .. 21', '1 jaba huevo ...... 15', 'Don Pedro pagó 15', '(debía 40)'];
+    lineas.forEach((t, i) => { g.save(); g.translate(-560, -970 + (i + 1) * 220); g.rotate((Math.random() - 0.5) * 0.03); g.fillText(t, 0, 0); g.restore(); });
+    g.restore(); ruido(g, w, h, 26);
+  });
+  return aBlob(c);
+}
+async function dibujarEstante() {
+  const c = await lienzo(2000, 1600, (g, w, h) => {
+    g.fillStyle = '#d9cdb8'; g.fillRect(0, 0, w, h);
+    const repisa = (y) => { g.fillStyle = '#7a5230'; g.fillRect(80, y, w - 160, 36); g.fillStyle = '#5c3c22'; g.fillRect(80, y + 36, w - 160, 14); };
+    [480, 960, 1440].forEach(repisa);
+    for (let i = 0; i < 12; i++) { const x = 140 + i * 140, y = 220; g.fillStyle = '#e8eef5'; g.fillRect(x, y, 110, 260); g.fillStyle = '#2b6cb0'; g.fillRect(x, y + 70, 110, 90); g.fillStyle = '#fff'; g.font = 'bold 26px Arial'; g.fillText('LECHE', x + 12, y + 125); }
+    for (let i = 0; i < 2; i++) { const x = 200 + i * 220, y = 560; g.fillStyle = '#3b1f0f'; g.beginPath(); g.roundRect(x, y + 80, 150, 320, 30); g.fill(); g.fillRect(x + 50, y, 50, 90); g.fillStyle = '#c62828'; g.fillRect(x, y + 200, 150, 90); g.fillStyle = '#fff'; g.font = 'bold 24px Arial'; g.fillText('3 L', x + 50, y + 255); }
+    g.fillStyle = '#b9b2a6'; g.font = 'italic 34px Arial'; g.fillText('(espacio vacío)', 900, 800);
+    const x0 = 200, y0 = 1180; g.fillStyle = '#c8b089'; g.fillRect(x0, y0, 520, 250);
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 5; k++) { g.fillStyle = '#f3e3c6'; g.beginPath(); g.ellipse(x0 + 60 + k * 100, y0 + 50 + r * 75, 38, 30, 0, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = '#b9b2a6'; g.fillText('(espacio vacío)', 1000, 1300);
+    ruido(g, w, h, 30);
+  });
+  return aBlob(c);
+}
+
+/* ---------- Escenarios de la demo ---------- */
+const ESCENARIOS = [
+  { id: 'audio', etiqueta: '🎤 Nota de voz', tipo: 'audio', duracion: 9,
+    transcripcion: 'Anota que le fié dos sacos de arroz a la señora María y vendí cinco cajas de leche' },
+  { id: 'boleta', etiqueta: '🧾 Foto de boleta', tipo: 'imagen', documento: true, dibujar: dibujarBoleta,
+    resultado: { intencion: 'compra a proveedor', percepcion: 'Boleta de Distribuidora El Sol · 12 × Aceite vegetal 1 L a S/ 8.20 · 20 × Azúcar rubia 1 kg a S/ 3.50 · Total S/ 168.40',
+      ops: [{ tipo: 'compra', proveedor: 'Distribuidora El Sol', total: 168.4, items: [{ producto: 'aceite', cantidad: 12, costo_unit: 8.2 }, { producto: 'azucar', cantidad: 20, costo_unit: 3.5 }] }] } },
+  { id: 'cuaderno', etiqueta: '📒 Foto del cuaderno', tipo: 'imagen', documento: true, dibujar: dibujarCuaderno,
+    resultado: { intencion: 'venta + abono', percepcion: 'Apunte manuscrito: 3 fideos (9.60), 2 gaseosas grandes (21), 1 jaba de huevo (15), "Don Pedro pagó 15 (debía 40)"',
+      ops: [{ tipo: 'venta', producto: 'fideos', cantidad: 3 }, { tipo: 'venta', producto: 'gaseosa', cantidad: 2 }, { tipo: 'venta', producto: 'huevos', cantidad: 1 }, { tipo: 'abono', cliente: 'Don Pedro', monto: 15 }] } },
+  { id: 'estante', etiqueta: '🗄️ Foto del estante', tipo: 'imagen', documento: false, dibujar: dibujarEstante,
+    resultado: { intencion: 'actualización de inventario', percepcion: 'Estante: 12 cajas de leche, 2 gaseosas de 3 L, 1 jaba de huevos. Dos espacios vacíos.',
+      ops: [{ tipo: 'ajuste', producto: 'leche', cantidad: 12 }, { tipo: 'ajuste', producto: 'gaseosa', cantidad: 2 }, { tipo: 'ajuste', producto: 'huevos', cantidad: 1 }] } },
+  { id: 'consulta', etiqueta: '❓ ¿Cuánto vendí?', tipo: 'texto', texto: '¿Cuánto vendí hoy y quién me debe?' },
+  { id: 'ambiguo', etiqueta: '🤔 Mensaje ambiguo', tipo: 'texto', texto: 'Vendí 3 de las grandes' },
+  { id: 'gasto', etiqueta: '💸 Gasto', tipo: 'texto', texto: 'Pagué 35 soles de luz' },
+];
+
+/* ---------- Agente Edge: compresión y realce de documentos en el dispositivo ---------- */
+async function procesarImagenEdge(blob, documento) {
+  const t0 = performance.now();
+  const bmp = await createImageBitmap(blob);
+  const esc = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * esc), h = Math.round(bmp.height * esc);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.drawImage(bmp, 0, 0, w, h);
+  if (documento) {
+    // Realce de documento: escala de grises + estiramiento de contraste (percentiles 2–98)
+    const id = g.getImageData(0, 0, w, h), d = id.data, hist = new Array(256).fill(0), gris = new Uint8ClampedArray(w * h);
+    for (let i = 0, j = 0; i < d.length; i += 4, j++) { const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; gris[j] = y; hist[gris[j]]++; }
+    const pct = (p) => { let acc = 0; const lim = w * h * p; for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc >= lim) return v; } return 255; };
+    const lo = pct(0.02), hi = pct(0.98), rango = Math.max(1, hi - lo);
+    for (let i = 0, j = 0; i < d.length; i += 4, j++) { const v = Math.max(0, Math.min(255, ((gris[j] - lo) / rango) * 255)); d[i] = d[i + 1] = d[i + 2] = v; }
+    g.putImageData(id, 0, 0);
+  }
+  const out = await new Promise((r) => c.toBlob(r, 'image/jpeg', documento ? 0.6 : 0.7));
+  return { blob: out, antes: blob.size, despues: out.size, w, h, ms: Math.round(performance.now() - t0), documento };
+}
+
+/* ---------- Cliente del backend (modo Gemini en vivo) ---------- */
+function contextoNegocio(est) {
+  const inv = {};
+  for (const [k, p] of Object.entries(est.inventario)) inv[k] = { nombre: p.nombre, unidad: p.unidad, precio: p.precio, stock: p.stock };
+  return { inventario: inv, fiados: est.fiados };
+}
+async function llamarBackend(base, { texto, archivo, nombre }, est) {
+  const fd = new FormData();
+  fd.append('texto', texto || '');
+  fd.append('contexto', JSON.stringify(contextoNegocio(est)));
+  if (archivo) fd.append('archivo', archivo, nombre);
+  const r = await fetch(base.replace(/\/$/, '') + '/api/mensaje', { method: 'POST', body: fd });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.detail || `Error ${r.status}`);
+  return j;
+}
+
+/* =====================================================================
+   Componentes
+   ===================================================================== */
+function Onda({ n = 28, seed = 3 }) {
+  const barras = Array.from({ length: n }, (_, i) => 6 + Math.abs(Math.sin(i * 1.7 + seed) * 16));
+  return html`<div class="wave">${barras.map((h, i) => html`<i key=${i} style=${{ height: h + 'px' }}></i>`)}</div>`;
+}
+
+function Burbuja({ m, onOpcion }) {
+  if (m.de === 'sys') return html`<div class="sys">${m.texto}</div>`;
+  const estado = m.de === 'yo' ? (m.estado === 'en_cola' ? ' 🕓' : m.estado === 'procesado' ? ' ✓✓' : ' ✓') : '';
+  return html`<div class=${'b ' + m.de}>
+    ${m.img && html`<img src=${m.img} alt="Imagen enviada" />`}
+    ${m.edge && html`<div class="edge">⚡ Edge: ${m.edge}</div>`}
+    ${m.tipo === 'audio' && html`<div class="voice"><span class="play">▶</span><${Onda} seed=${m.duracion} /><small>0:${String(m.duracion).padStart(2, '0')}</small></div>`}
+    ${m.transcripcion && html`<div class="tr">“${m.transcripcion}”</div>`}
+    ${m.texto && html`<div>${m.texto}</div>`}
+    ${m.detalle && m.detalle.length > 0 && html`<div class="det">${m.detalle.join('\n')}</div>`}
+    ${m.alertas && m.alertas.length > 0 && html`<div class="al">${m.alertas.map((a) => '⚠️ ' + a).join('\n')}</div>`}
+    ${m.opciones && html`<div class="opts">${m.opciones.map((o, i) => html`<button key=${i} disabled=${m.resuelto} onClick=${() => onOpcion(m, o)}>${o.etiqueta}</button>`)}</div>`}
+    <div class="meta">${hora(m.ts)}${estado}</div>
+  </div>`;
+}
+
+const AGENTES = {
+  edge: { ic: '⚡', titulo: 'Agente Edge', who: 'en el dispositivo · sin internet' },
+  percepcion: { ic: '👁️', titulo: 'Agente de Percepción', who: 'Gemini multimodal · visión + audio' },
+  orquestador: { ic: '🧠', titulo: 'Agente Orquestador', who: 'Gemini · Function Calling' },
+  datos: { ic: '🗄️', titulo: 'Persistencia', who: 'Firestore (en la demo: almacenamiento local)' },
+};
+
+function Pipeline({ pasos, meta }) {
+  return html`<div class="card">
+    <h2>Agentes en acción ${meta && html`<span class="badge muted">${meta}</span>`}</h2>
+    ${pasos.length === 0 && html`<div class="empty">Envía un mensaje o toca un ejemplo del chat para ver cómo los agentes procesan la información paso a paso.</div>`}
+    ${pasos.map((p) => html`<div key=${p.id} class=${'step ' + p.estado}>
+      <div class="ic">${AGENTES[p.id].ic}</div>
+      <div>
+        <b>${AGENTES[p.id].titulo}</b> <span class="who">· ${AGENTES[p.id].who}</span>
+        ${p.detalle && html`<div class="d">${p.detalle}</div>`}
+        ${p.codigo && html`<code class="code">${p.codigo}</code>`}
+      </div>
+    </div>`)}
+  </div>`;
+}
+
+function Dashboard({ est, flash, onExport, exportLabel }) {
+  const k = kpisHoy(est);
+  const inv = Object.entries(est.inventario);
+  const ventasProd = {};
+  est.movimientos.filter((m) => esHoy(m.ts) && m.producto && (m.tipo === 'venta' || m.tipo === 'fiado'))
+    .forEach((m) => { ventasProd[m.producto] = (ventasProd[m.producto] || 0) + m.monto; });
+  const top = Object.entries(ventasProd).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const maxV = Math.max(1, ...top.map((t) => t[1]));
+  const maxStock = Math.max(...inv.map(([, p]) => Math.max(p.stock, p.minimo * 2)));
+  return html`<div>
+    <div class="card">
+      <h2>Panel del dueño · hoy <button class="btn" onClick=${onExport}>${exportLabel}</button></h2>
+      <div class="kpis">
+        <div class="kpi"><span>Ventas</span><b>${fmt(k.ventas)}</b><small>${fmt(k.credito)} fiado</small></div>
+        <div class="kpi"><span>Gastos y compras</span><b>${fmt(k.gastos)}</b><small>salidas de caja</small></div>
+        <div class="kpi"><span>Ganancia estimada</span><b>${fmt(k.margen)}</b><small>precio − costo</small></div>
+        <div class="kpi"><span>Por cobrar</span><b>${fmt(k.porCobrar)}</b><small>${Object.keys(est.fiados).length} clientes</small></div>
+      </div>
+    </div>
+    ${est.alertas.length > 0 && html`<div class="card"><h2>Alertas del negocio</h2>
+      <div class="list" style=${{ maxHeight: '150px' }}>${est.alertas.slice(0, 5).map((a) => html`<div key=${a.id} class="alert">⚠️ ${a.texto}</div>`)}</div></div>`}
+    <div class="card">
+      <h2>Inventario</h2>
+      <table>
+        <thead><tr><th>Producto</th><th>Stock</th><th></th><th>Precio</th></tr></thead>
+        <tbody>${inv.map(([key, p]) => html`<tr key=${key + (flash[key] || '')} class=${flash[key] ? 'flash' : ''}>
+          <td>${p.nombre}<br /><small style=${{ color: 'var(--muted)' }}>${p.unidad}</small></td>
+          <td><b>${p.stock}</b> ${p.stock <= p.minimo && html`<span class="tag t-low">bajo</span>`}</td>
+          <td><div class=${'bar' + (p.stock <= p.minimo ? ' low' : '')}><i style=${{ width: Math.min(100, (p.stock / maxStock) * 100) + '%' }}></i></div></td>
+          <td>${fmt(p.precio)}</td></tr>`)}</tbody>
+      </table>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h2>Ventas por producto (hoy)</h2>
+        ${top.length === 0 ? html`<div class="empty">Sin ventas aún.</div>` : top.map(([key, v]) => html`<div key=${key} class="hbar"><span>${est.inventario[key].nombre}</span><div class="track"><i style=${{ width: (v / maxV) * 100 + '%' }}></i></div><span class="num">${fmt(v)}</span></div>`)}
+      </div>
+      <div class="card">
+        <h2>Fiados (cuentas por cobrar)</h2>
+        ${Object.keys(est.fiados).length === 0 ? html`<div class="empty">Nadie debe.</div>` : Object.entries(est.fiados).sort((a, b) => b[1] - a[1]).map(([c, v]) => html`<div key=${c} class="mv"><span>👤</span><span>${c}</span><span class="num">${fmt(v)}</span></div>`)}
+      </div>
+    </div>
+    <div class="card">
+      <h2>Historial auditable de movimientos</h2>
+      <div class="list">${est.movimientos.slice(0, 30).map((m) => html`<div key=${m.id} class="mv">
+        <span class=${'tag t-' + m.tipo}>${m.tipo}</span>
+        <span>${m.descripcion}<small>${esHoy(m.ts) ? 'Hoy' : new Date(m.ts).toLocaleDateString('es-PE')} ${hora(m.ts)} · vía ${m.origen}</small></span>
+        <span class="num">${m.monto ? fmt(m.monto) : '—'}</span></div>`)}</div>
+    </div>
+  </div>`;
+}
+
+/* =====================================================================
+   App
+   ===================================================================== */
+function App() {
+  const [est, setEst] = useState(() => lsGet(LS_ESTADO) || estadoInicial());
+  const cfg0 = lsGet(LS_CFG) || {};
+  const origenPorDefecto = location.protocol.startsWith('http') && /localhost|127\.0\.0\.1/.test(location.hostname) ? location.origin : 'http://localhost:8000';
+  // Fuera de localhost (p. ej. publicada como página) no hay backend: solo modo simulado
+  const puedeBackend = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const [modo, setModo] = useState(puedeBackend ? cfg0.modo || 'simulado' : 'simulado');
+  const [backend, setBackend] = useState(cfg0.backend || origenPorDefecto);
+  const [salud, setSalud] = useState(null); // null | {ok, gemini, modelo} | {error}
+  const [sinConexion, setSinConexion] = useState(false);
+  const [pasos, setPasos] = useState([]);
+  const [meta, setMeta] = useState('');
+  const [texto, setTexto] = useState('');
+  const [grabando, setGrabando] = useState(false);
+  const [flash, setFlash] = useState({});
+  const estRef = useRef(est); estRef.current = est;
+  const colaProc = useRef(Promise.resolve());
+  const msgsRef = useRef(null); const fileRef = useRef(null); const recRef = useRef(null);
+
+  useEffect(() => { lsSet(LS_ESTADO, est); }, [est]);
+  useEffect(() => { lsSet(LS_CFG, { modo, backend }); }, [modo, backend]);
+  useEffect(() => { if (msgsRef.current) msgsRef.current.scrollTop = msgsRef.current.scrollHeight; }, [est.chat.length]);
+
+  const offline = sinConexion || !navigator.onLine;
+
+  // Comprobar backend cuando se activa el modo Gemini
+  useEffect(() => {
+    if (modo !== 'gemini') return;
+    let vivo = true; setSalud(null);
+    fetch(backend.replace(/\/$/, '') + '/api/salud').then((r) => r.json()).then((j) => vivo && setSalud(j)).catch(() => vivo && setSalud({ error: true }));
+    return () => { vivo = false; };
+  }, [modo, backend]);
+
+  const actualizar = (fn) => { const n = fn(estRef.current); estRef.current = n; setEst(n); return n; };
+  const addChat = (m) => { const msg = { id: uid(), ts: Date.now(), ...m }; actualizar((e) => ({ ...e, chat: [...e.chat, msg] })); return msg.id; };
+  const editChat = (id, cambios) => actualizar((e) => ({ ...e, chat: e.chat.map((m) => (m.id === id ? { ...m, ...cambios } : m)) }));
+  const paso = (id, cambios) => setPasos((ps) => ps.map((p) => (p.id === id ? { ...p, ...cambios } : p)));
+  const encolar = (fn) => { colaProc.current = colaProc.current.then(fn).catch((e) => console.error(e)); };
+
+  function aplicarYResponder(ops, origen, { texto: txt, transcripcion } = {}) {
+    const antes = estRef.current;
+    const { est: nuevo, lineas, alertas, docs } = aplicarOps(antes, ops, origen);
+    estRef.current = nuevo; setEst(nuevo);
+    const f = {}; const t = Date.now();
+    ops.forEach((o) => { if (o.producto) f[o.producto] = t; (o.items || []).forEach((i) => { f[i.producto] = t; }); });
+    setFlash(f);
+    addChat({ de: 'bot', texto: txt || (lineas.length ? '✅ Listo, ya lo anoté:' : 'No encontré operaciones para registrar.'), detalle: lineas, alertas, transcripcion });
+    return docs;
+  }
+
+  /* --- Interpretación: simulada o Gemini --- */
+  async function interpretar(entrada) {
+    if (modo === 'gemini') {
+      const t0 = performance.now();
+      const r = await llamarBackend(backend, { texto: entrada.texto, archivo: entrada.blob, nombre: entrada.nombreArchivo }, estRef.current);
+      setMeta(`${r.modelo || 'Gemini'} · ${Math.round(performance.now() - t0)} ms`);
+      const conf = r.confirmacion ? {
+        pregunta: r.confirmacion.pregunta,
+        opciones: (r.confirmacion.opciones || []).map((o) => ({ etiqueta: o.etiqueta, ops: [{ tipo: r.confirmacion.accion?.tipo || 'venta', producto: o.producto, cantidad: r.confirmacion.accion?.cantidad || 1, cliente: r.confirmacion.accion?.cliente }] })),
+      } : null;
+      return { percepcion: r.transcripcion || '(sin texto)', intencion: r.intencion, ops: r.operaciones || [], confirmacion: conf, respuesta: r.respuesta, llamadas: r.llamadas, descartadas: r.descartadas, consulta: r.intencion === 'consulta' };
+    }
+    setMeta('modo simulado · sin llamadas a la nube');
+    await sleep(500);
+    const esc = entrada.escenario && ESCENARIOS.find((e) => e.id === entrada.escenario);
+    if (esc && esc.resultado) return { ...esc.resultado };
+    if (entrada.tipo === 'imagen') return { aviso: 'En modo simulado solo interpreto las fotos de ejemplo. Activa «Gemini en vivo» para analizar tus propias fotos.', percepcion: 'Imagen propia: requiere Gemini', intencion: '—', ops: [] };
+    if (entrada.tipo === 'audio' && !entrada.texto) return { aviso: 'En modo simulado no transcribo audios grabados. Activa «Gemini en vivo» o usa la nota de voz de ejemplo.', percepcion: 'Audio propio: requiere Gemini', intencion: '—', ops: [] };
+    const r = parseTexto(entrada.texto || '', estRef.current);
+    if (entrada.tipo === 'audio') r.percepcion = `Transcripción: "${entrada.texto}"`;
+    return r;
+  }
+
+  async function procesarEnNube(entrada, msgId) {
+    setPasos((ps) => ps.map((p) => (p.id === 'edge' ? p : { ...p, estado: 'pendiente', detalle: '', codigo: '' })));
+    paso('percepcion', { estado: 'activo', detalle: modo === 'gemini' ? 'Enviando a Gemini…' : 'Analizando…' });
+    let r;
+    try { r = await interpretar(entrada); }
+    catch (e) {
+      paso('percepcion', { estado: 'error', detalle: 'No se pudo contactar al backend: ' + e.message });
+      addChat({ de: 'bot', texto: '⚠️ No pude procesar tu mensaje ahora (' + e.message + '). Revisa que el backend esté encendido o cambia a modo simulado.' });
+      return;
+    }
+    paso('percepcion', { estado: 'ok', detalle: r.percepcion });
+    paso('orquestador', { estado: 'activo', detalle: 'Clasificando intención…' });
+    if (modo === 'simulado') await sleep(450);
+    const llamadas = r.llamadas ? r.llamadas.map((l) => `${l.nombre}(${JSON.stringify(l.args)})`) : opsALlamadas(r.ops);
+    if (r.confirmacion && !r.ops.length) llamadas.push('pedir_confirmacion(' + JSON.stringify({ pregunta: r.confirmacion.pregunta.slice(0, 60) + '…' }) + ')');
+    const extra = r.descartadas && r.descartadas.length ? `\nDescartadas por validación: ${r.descartadas.join('; ')}` : '';
+    paso('orquestador', { estado: 'ok', detalle: `Intención: ${r.intencion || '—'}${r.confirmacion ? ' · ambigüedad crítica → pide confirmación' : ''}${extra}`, codigo: llamadas.join('\n') || '(sin llamadas)' });
+    paso('datos', { estado: 'activo', detalle: 'Escribiendo…' });
+    if (modo === 'simulado') await sleep(300);
+    editChat(msgId, entrada.tipo === 'audio' && modo === 'gemini' ? { estado: 'procesado', transcripcion: r.percepcion } : { estado: 'procesado' });
+
+    let docs = 0;
+    if (r.aviso) addChat({ de: 'bot', texto: 'ℹ️ ' + r.aviso });
+    else if (r.consulta) addChat({ de: 'bot', texto: (r.respuesta && modo === 'gemini' ? r.respuesta + '\n\n' : '') + resumenConsulta(estRef.current) });
+    else {
+      if (r.ops.length) docs = aplicarYResponder(r.ops, entrada.tipo, { texto: modo === 'gemini' && r.respuesta ? r.respuesta : undefined });
+      if (r.confirmacion) addChat({ de: 'bot', texto: r.confirmacion.pregunta, opciones: r.confirmacion.opciones });
+      if (!r.ops.length && !r.confirmacion) addChat({ de: 'bot', texto: (r.respuesta || 'No encontré ventas, gastos ni fiados en tu mensaje.') + '\nPrueba: «vendí 3 aceites y fié 2 fideos a Don Pedro».' });
+    }
+    paso('datos', { estado: 'ok', detalle: docs ? `${docs} documento(s) escritos · panel actualizado en tiempo real` : r.confirmacion ? 'En espera de confirmación del dueño' : 'Lectura, sin escrituras' });
+  }
+
+  /* --- Entrada principal: todo mensaje pasa primero por el Agente Edge --- */
+  async function enviar(entrada) {
+    setPasos(['edge', 'percepcion', 'orquestador', 'datos'].map((id) => ({ id, estado: 'pendiente' })));
+    paso('edge', { estado: 'activo', detalle: 'Preprocesando…' });
+    const msg = { de: 'yo', tipo: entrada.tipo, estado: 'enviado' };
+    if (entrada.tipo === 'imagen') {
+      const r = await procesarImagenEdge(entrada.blob, entrada.documento);
+      entrada.blob = r.blob; entrada.nombreArchivo = 'foto.jpg';
+      msg.img = await blobADataURL(r.blob);
+      msg.edge = `${kb(r.antes)} → ${kb(r.despues)} (−${Math.round((1 - r.despues / r.antes) * 100)}%)`;
+      paso('edge', { estado: 'ok', detalle: `Foto ${kb(r.antes)} → ${kb(r.despues)} (−${Math.round((1 - r.despues / r.antes) * 100)}% de datos) · ${r.w}×${r.h} px · ${r.ms} ms${r.documento ? '\nRealce de documento: escala de grises + contraste para leer mejor la letra' : ''}` });
+    } else if (entrada.tipo === 'audio') {
+      msg.duracion = entrada.duracion; if (entrada.texto && modo === 'simulado') msg.transcripcion = entrada.texto;
+      paso('edge', { estado: 'ok', detalle: entrada.blob ? `Audio Opus ${kb(entrada.blob.size)} · ya viene comprimido, se envía tal cual` : 'Nota de voz de ejemplo (Opus, ~15 KB)' });
+    } else {
+      msg.texto = entrada.texto;
+      paso('edge', { estado: 'ok', detalle: `Texto de ${entrada.texto.length} caracteres · sin preprocesamiento` });
+    }
+    const msgId = addChat(msg);
+
+    if (offline) {
+      const item = { msgId, tipo: entrada.tipo, texto: entrada.texto, escenario: entrada.escenario, duracion: entrada.duracion, documento: entrada.documento };
+      if (entrada.blob) item.dataURL = await blobADataURL(entrada.blob);
+      actualizar((e) => ({ ...e, cola: [...e.cola, item] }));
+      editChat(msgId, { estado: 'en_cola' });
+      setPasos((ps) => ps.map((p) => (p.id === 'percepcion' ? { ...p, estado: 'cola', detalle: 'Sin conexión: guardado en la cola local del dispositivo. Se enviará solo cuando vuelva la señal.' } : p)));
+      setMeta('offline-first');
+      return;
+    }
+    await procesarEnNube(entrada, msgId);
+  }
+
+  // Al recuperar la conexión, se vacía la cola local
+  async function vaciarCola() {
+    const items = estRef.current.cola; if (!items.length) return;
+    actualizar((e) => ({ ...e, cola: [] }));
+    addChat({ de: 'sys', texto: `📶 Conexión recuperada · enviando ${items.length} mensaje(s) en cola` });
+    for (const it of items) {
+      const entrada = { ...it };
+      if (it.dataURL) { entrada.blob = await (await fetch(it.dataURL)).blob(); entrada.nombreArchivo = it.tipo === 'imagen' ? 'foto.jpg' : 'audio'; }
+      setPasos(['edge', 'percepcion', 'orquestador', 'datos'].map((id) => ({ id, estado: id === 'edge' ? 'ok' : 'pendiente', detalle: id === 'edge' ? 'Preprocesado antes, mientras no había señal' : '' })));
+      await procesarEnNube(entrada, it.msgId);
+    }
+  }
+  useEffect(() => {
+    const on = () => { if (!sinConexion) encolar(vaciarCola); };
+    window.addEventListener('online', on); return () => window.removeEventListener('online', on);
+  });
+  function toggleConexion() {
+    const nuevo = !sinConexion; setSinConexion(nuevo);
+    addChat({ de: 'sys', texto: nuevo ? '📵 Sin conexión (simulado) · GemMype sigue aceptando mensajes' : '📶 Conectado' });
+    if (!nuevo) encolar(vaciarCola);
+  }
+
+  /* --- Acciones de la interfaz --- */
+  async function escenario(e) {
+    if (e.tipo === 'texto') return encolar(() => enviar({ tipo: 'texto', texto: e.texto, escenario: e.id }));
+    if (e.tipo === 'audio') return encolar(() => enviar({ tipo: 'audio', texto: e.transcripcion, duracion: e.duracion, escenario: e.id }));
+    encolar(async () => { const blob = await e.dibujar(); await enviar({ tipo: 'imagen', blob, documento: e.documento, escenario: e.id }); });
+  }
+  function enviarTexto(ev) {
+    ev.preventDefault(); const t = texto.trim(); if (!t) return;
+    setTexto(''); encolar(() => enviar({ tipo: 'texto', texto: t.slice(0, 1000) }));
+  }
+  function subirFoto(ev) {
+    const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
+    if (!f || !f.type.startsWith('image/')) return;
+    encolar(() => enviar({ tipo: 'imagen', blob: f, documento: true }));
+  }
+  async function microfono() {
+    if (grabando && recRef.current) { recRef.current.stop(); return; }
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = ['audio/ogg;codecs=opus', 'audio/webm;codecs=opus', 'audio/webm'].find((t) => MediaRecorder.isTypeSupported(t)) || '';
+      const mr = new MediaRecorder(s, mime ? { mimeType: mime } : undefined); const partes = []; const t0 = Date.now();
+      mr.ondataavailable = (e) => partes.push(e.data);
+      mr.onstop = () => {
+        s.getTracks().forEach((t) => t.stop()); setGrabando(false);
+        const blob = new Blob(partes, { type: (mr.mimeType || 'audio/webm').split(';')[0] });
+        const dur = Math.max(1, Math.round((Date.now() - t0) / 1000));
+        encolar(() => enviar({ tipo: 'audio', blob, duracion: Math.min(dur, 59), nombreArchivo: blob.type.includes('ogg') ? 'nota.ogg' : 'nota.webm' }));
+      };
+      recRef.current = mr; mr.start(); setGrabando(true);
+      setTimeout(() => { if (mr.state === 'recording') mr.stop(); }, 30000); // máximo 30 s
+    } catch { addChat({ de: 'sys', texto: 'No se pudo usar el micrófono (permiso denegado o no disponible).' }); }
+  }
+  function opcion(m, o) {
+    editChat(m.id, { resuelto: true });
+    addChat({ de: 'yo', tipo: 'texto', texto: o.etiqueta, estado: 'procesado' });
+    const docs = aplicarYResponder(o.ops, 'confirmación');
+    setPasos((ps) => ps.map((p) => (p.id === 'datos' ? { ...p, estado: 'ok', detalle: `Confirmado por el dueño · ${docs} documento(s) escritos` } : p)));
+  }
+  function exportar() {
+    const filas = [['fecha', 'hora', 'tipo', 'descripcion', 'monto', 'origen']].concat(
+      estRef.current.movimientos.map((m) => [new Date(m.ts).toLocaleDateString('es-PE'), hora(m.ts), m.tipo, m.descripcion, (m.monto || 0).toFixed(2), m.origen]));
+    const csv = filas.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""').replace(/^([=+\-@])/, "'$1")}"`).join(',')).join('\n');
+    if (puedeBackend) {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' })); a.download = 'gemmype-movimientos.csv'; a.click();
+      return;
+    }
+    // En la página publicada las descargas están bloqueadas: se copia al portapapeles
+    navigator.clipboard.writeText(csv)
+      .then(() => addChat({ de: 'sys', texto: '📋 CSV de movimientos copiado al portapapeles' }))
+      .catch(() => addChat({ de: 'sys', texto: 'No se pudo copiar el CSV en este navegador.' }));
+  }
+  function reiniciar() { const n = estadoInicial(); estRef.current = n; setEst(n); setPasos([]); setMeta(''); }
+
+  const badge = modo === 'simulado' ? html`<span class="badge muted"><span class="dot"></span>Sin nube</span>`
+    : salud === null ? html`<span class="badge muted"><span class="dot"></span>Comprobando…</span>`
+    : salud.error ? html`<span class="badge bad"><span class="dot"></span>Backend no disponible</span>`
+    : salud.gemini ? html`<span class="badge ok"><span class="dot"></span>${salud.modelo}</span>`
+    : html`<span class="badge bad"><span class="dot"></span>Falta GEMINI_API_KEY</span>`;
+
+  return html`<div>
+    <header class="top">
+      <div class="brand"><div class="logo">G</div><div><h1>GemMype</h1><small>Copiloto operativo multimodal para Mypes · demo</small></div></div>
+      <div class="chips"><span class="chip">Agentes de IA</span><span class="chip">IA multimodal</span><span class="chip">IA local / edge</span></div>
+      <div class="controls">
+        <div class="seg" role="group" aria-label="Modo de IA">
+          <button class=${modo === 'simulado' ? 'on' : ''} onClick=${() => setModo('simulado')}>Simulado</button>
+          <button class=${modo === 'gemini' ? 'on g' : ''} disabled=${!puedeBackend} title=${puedeBackend ? '' : 'Requiere el backend local con GEMINI_API_KEY'} onClick=${() => setModo('gemini')}>Gemini en vivo</button>
+        </div>
+        ${badge}
+        ${modo === 'gemini' && html`<label class="cfg">Backend <input value=${backend} onChange=${(e) => setBackend(e.target.value)} aria-label="URL del backend" /></label>`}
+        <button class=${'btn' + (sinConexion ? ' off' : '')} onClick=${toggleConexion}>${sinConexion ? '📵 Sin señal' : '📶 Con señal'}${est.cola.length ? ` · ${est.cola.length} en cola` : ''}</button>
+        <button class="btn" onClick=${reiniciar}>↺ Reiniciar</button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section aria-label="Chat del dueño">
+        <div class="phone">
+          <div class="phone-head"><div class="avatar">G</div><div><b>GemMype · Asistente</b><span>${offline ? 'esperando señal…' : 'en línea'}</span></div></div>
+          <div class="msgs" ref=${msgsRef}>${est.chat.map((m) => html`<${Burbuja} key=${m.id} m=${m} onOpcion=${opcion} />`)}</div>
+          <div class="quick">${ESCENARIOS.map((e) => html`<button key=${e.id} onClick=${() => escenario(e)}>${e.etiqueta}</button>`)}</div>
+          <form class="inbar" onSubmit=${enviarTexto}>
+            <button type="button" class="round att" title="Enviar foto" aria-label="Enviar foto" onClick=${() => fileRef.current.click()}>📷</button>
+            <input ref=${fileRef} type="file" accept="image/*" capture="environment" hidden onChange=${subirFoto} />
+            <input type="text" value=${texto} onInput=${(e) => setTexto(e.target.value)} placeholder="Ej.: vendí 3 aceites y fié 2 fideos a Don Pedro" maxlength="1000" />
+            ${texto.trim()
+              ? html`<button class="round main" type="submit" aria-label="Enviar">➤</button>`
+              : html`<button type="button" class=${'round ' + (grabando ? 'rec' : 'main')} onClick=${microfono} aria-label=${grabando ? 'Detener grabación' : 'Grabar nota de voz'} title=${grabando ? 'Detener' : 'Grabar nota de voz'}>${grabando ? '■' : '🎤'}</button>`}
+          </form>
+        </div>
+      </section>
+
+      <section aria-label="Agentes">
+        <${Pipeline} pasos=${pasos} meta=${meta} />
+        <div class="card">
+          <h2>Cómo probarlo</h2>
+          <div class="note" style=${{ marginTop: 0 }}>
+            1. Toca los ejemplos del chat en orden: nota de voz → boleta → cuaderno → estante → consulta.<br />
+            2. Escribe frases libres: «vendí 2 gaseosas y 4 fideos», «Don Pedro pagó 10 soles», «gasté 20 soles en bolsas».<br />
+            3. Pulsa «Con señal» para cortar la conexión, envía mensajes y vuelve a conectarte: la cola se procesa sola.<br />
+            4. Con el backend encendido y «Gemini en vivo», sube tus propias fotos o graba un audio real.
+          </div>
+        </div>
+      </section>
+
+      <section class="col-dash" aria-label="Dashboard">
+        <${Dashboard} est=${est} flash=${flash} onExport=${exportar} exportLabel=${puedeBackend ? '⬇ Exportar CSV' : '📋 Copiar CSV'} />
+      </section>
+    </main>
+  </div>`;
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(html`<${App} />`);
+</script>
+</body>
+</html>

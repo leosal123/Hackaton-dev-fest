@@ -1,0 +1,166 @@
+"""
+Panel en vivo (solo lectura).
+
+Dos formas de entrar:
+  · Dueño de una tienda: enlace personal con token firmado (cabecera X-Panel-Token). Ve solo su tienda.
+  · Equipo o jurado: código PANEL_CLAVE (cabecera X-Panel-Clave). Ve todas las tiendas.
+
+En producción esto lo cubriría Firebase Auth; para la demo basta y no exige crear cuentas.
+"""
+
+from __future__ import annotations
+
+import hmac
+import os
+import threading
+import time
+from collections import deque
+from typing import Any
+
+from fastapi import APIRouter, Header, HTTPException, Request
+
+router = APIRouter()
+
+# Fallos de autenticación (nunca aciertos): por IP del cliente y un techo global alto contra ataques repartidos.
+LIMITE_FALLOS_IP = 20       # por IP y minuto
+LIMITE_FALLOS_GLOBAL = 300  # en total por minuto (solo cuenta fallos; un acierto nunca se bloquea)
+_fallos_ip: dict[str, deque[float]] = {}
+_fallos_global: deque[float] = deque()
+_candado_fallos = threading.Lock()
+_cache: dict[str, tuple[float, Any]] = {}
+
+
+def _cacheado(clave: str, ttl: float, fn: Any) -> Any:
+    """Cache corto en memoria: muchas personas mirando el panel = una sola lectura a Firestore."""
+    ahora = time.monotonic()
+    hit = _cache.get(clave)
+    if hit and ahora - hit[0] < ttl:
+        return hit[1]
+    datos = fn()
+    if len(_cache) > 300:
+        _cache.clear()
+    _cache[clave] = (ahora, datos)
+    return datos
+
+
+def _numero_panel() -> str:
+    explicito = os.getenv("PANEL_NUMERO", "").strip().lstrip("+")
+    if explicito:
+        return explicito
+    permitidos = [n.strip().lstrip("+") for n in os.getenv("WHATSAPP_ALLOWED_NUMBERS", "").split(",") if n.strip()]
+    return permitidos[0] if permitidos else ""
+
+
+def _ip_cliente(request: Request) -> str:
+    """IP del cliente: ÚLTIMO valor de X-Forwarded-For (lo añade el balanceador de Google en Cloud Run;
+    los anteriores los puede inventar el cliente) o, si no hay, la conexión directa."""
+    xff = request.headers.get("x-forwarded-for", "").split(",")[-1].strip()[:64]
+    if xff:
+        return xff
+    return request.client.host if request.client else "desconocida"
+
+
+def _registrar_fallo(ip: str) -> None:
+    """Cuenta un intento fallido; lanza 429 si esa IP (o el total) pasó el límite del último minuto."""
+    ahora = time.monotonic()
+    with _candado_fallos:
+        while _fallos_global and ahora - _fallos_global[0] > 60:
+            _fallos_global.popleft()
+        for k in [k for k, q in _fallos_ip.items() if not q or ahora - q[-1] > 60]:  # limpia IPs inactivas
+            del _fallos_ip[k]
+        q = _fallos_ip.setdefault(ip, deque())
+        while q and ahora - q[0] > 60:
+            q.popleft()
+        if len(q) >= LIMITE_FALLOS_IP or len(_fallos_global) >= LIMITE_FALLOS_GLOBAL:
+            raise HTTPException(429, "Demasiados intentos. Espera un minuto.")
+        q.append(ahora)
+        _fallos_global.append(ahora)
+
+
+def _autenticar(request: Request, clave: str | None, token: str | None) -> tuple[str, dict[str, Any] | None]:
+    """("admin", None) si la clave del equipo es válida; ("dueno", {n, g, e}) si el token firmado lo es.
+
+    Primero se valida: un acierto nunca se bloquea (así un atacante no deja fuera a los jurados).
+    Solo los fallos cuentan para el límite, por IP del cliente.
+    """
+    import acceso
+
+    admin = os.getenv("PANEL_CLAVE", "").strip()
+    if not admin and not acceso.disponible():
+        raise HTTPException(404, "No disponible")
+    if token:
+        datos = acceso.leer_token(token)
+        if datos:
+            return "dueno", datos
+    if clave and admin and hmac.compare_digest(clave.encode(), admin.encode()):
+        return "admin", None
+    _registrar_fallo(_ip_cliente(request))
+    raise HTTPException(401, "Acceso no válido")
+
+
+def _vista_tienda(numero: str, est: dict[str, Any], modo: str) -> dict[str, Any]:
+    import acceso
+    import negocio
+
+    perfil = est["perfil"]
+    return {
+        "vacio": False, "modo": modo, "id": acceso.id_publico(numero), "simulada": bool(est.get("demo")),
+        "perfil": {"etapa": perfil.get("etapa"), "rubro": perfil.get("rubro"),
+                   "rubro_nombre": negocio.NOMBRE_RUBRO.get(perfil.get("rubro") or ""), "nombre": perfil.get("nombre")},
+        "telefono": negocio.enmascarar(numero),
+        "inventario": est["inventario"], "fiados": est["fiados"],
+        "movimientos": est["movimientos"][:80], "alertas": est["alertas"][:10],
+        "chat": list(reversed(est["chat"][:30])), "traza": est["traza"][:5],
+        "ahora": int(time.time() * 1000),
+    }
+
+
+def _sin_cache(respuesta: Any) -> Any:
+    from fastapi.responses import JSONResponse
+
+    return JSONResponse(respuesta, headers={"Cache-Control": "no-store"})
+
+
+@router.get("/api/panel")
+def panel(request: Request, tienda: str | None = None, x_panel_clave: str | None = Header(None),
+          x_panel_token: str | None = Header(None)) -> Any:
+    import acceso
+    import negocio
+
+    modo, tok = _autenticar(request, x_panel_clave, x_panel_token)
+    if modo == "dueno" and tok:
+        numero = tok["n"]
+        est = _cacheado(f"t:{numero}", 1.5, lambda: negocio.leer(numero))
+        if est is None or est.get("panel_gen", 0) != tok["g"]:  # enlace revocado con «panel nuevo»
+            raise HTTPException(401, "Enlace vencido o revocado")
+        return _sin_cache(_vista_tienda(numero, est, "dueno"))
+    numero = ""
+    if tienda:
+        lista = _cacheado("lista", 4, negocio.listar)
+        numero = next((n for n, _ in lista if hmac.compare_digest(acceso.id_publico(n).encode(), tienda[:20].encode())), "")
+        if not numero:
+            raise HTTPException(404, "Tienda no encontrada")
+    else:
+        numero = _numero_panel()
+    est = _cacheado(f"t:{numero}", 1.5, lambda: negocio.leer(numero)) if numero else None
+    return _sin_cache({"vacio": True} if est is None else _vista_tienda(numero, est, "admin"))
+
+
+@router.get("/api/tiendas")
+def tiendas(request: Request, x_panel_clave: str | None = Header(None)) -> Any:
+    """Vista de todas las tiendas para el equipo o el jurado (solo con la clave del equipo)."""
+    import acceso
+    import negocio
+
+    _autenticar(request, x_panel_clave, None)
+    lista = _cacheado("lista", 4, negocio.listar)
+    fichas = sorted((negocio.ficha(n, e, acceso.id_publico(n)) for n, e in lista), key=lambda f: f["ultima"], reverse=True)
+    return _sin_cache({
+        "tiendas": fichas,
+        "totales": {"tiendas": len(fichas), "simuladas": sum(1 for f in fichas if f["simulada"]),
+                    "ventas_hoy": round(sum(f["kpis"]["ventas"] for f in fichas), 2),
+                    "movimientos": sum(f["movimientos"] for f in fichas)},
+        "config": {"registro_abierto": os.getenv("REGISTRO_ABIERTO", "0") == "1",
+                   "cuota_dia": int(os.getenv("CUOTA_DIA", "150") or 150),
+                   "max_tiendas": int(os.getenv("MAX_TIENDAS", "50") or 50)},
+        "ahora": int(time.time() * 1000)})

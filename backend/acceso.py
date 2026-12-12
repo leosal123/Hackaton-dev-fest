@@ -1,0 +1,67 @@
+"""
+GemMype · Acceso por tienda (multi-tenant sin contraseñas).
+
+El dueño escribe «panel» por WhatsApp y recibe un enlace personal con un token firmado (HMAC-SHA256).
+El token lleva el número de la tienda, una generación (para invalidar enlaces viejos) y su vencimiento.
+Solo se puede fabricar con PANEL_SECRETO, que vive en Secret Manager.
+Es la versión ligera para la demo; en producción este paso lo haría Firebase Auth.
+"""
+
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import time
+from typing import Any
+
+
+def _secreto() -> bytes:
+    return os.getenv("PANEL_SECRETO", "").strip().encode()
+
+
+def disponible() -> bool:
+    return len(_secreto()) >= 16
+
+
+def _b64(datos: bytes) -> str:
+    return base64.urlsafe_b64encode(datos).decode().rstrip("=")
+
+
+def _desb64(texto: str) -> bytes:
+    return base64.urlsafe_b64decode(texto + "=" * (-len(texto) % 4))
+
+
+def crear_token(numero: str, generacion: int, dias: int = 7) -> str:
+    cuerpo = _b64(json.dumps({"n": numero, "g": generacion, "e": int(time.time()) + dias * 86400},
+                             separators=(",", ":")).encode())
+    firma = _b64(hmac.new(_secreto(), cuerpo.encode(), hashlib.sha256).digest())
+    return f"{cuerpo}.{firma}"
+
+
+def leer_token(token: str) -> dict[str, Any] | None:
+    """Devuelve {n, g, e} si la firma es válida y no venció; si no, None."""
+    if not disponible() or not token or token.count(".") != 1 or len(token) > 400:
+        return None
+    cuerpo, firma = token.split(".")
+    try:
+        esperada = _b64(hmac.new(_secreto(), cuerpo.encode(), hashlib.sha256).digest())
+        # Se comparan bytes: con str, compare_digest lanza TypeError si el texto no es ASCII (→ 500).
+        if not hmac.compare_digest(firma.encode(), esperada.encode()):
+            return None
+    except (ValueError, TypeError):  # UnicodeError es subclase de ValueError
+        return None
+    try:
+        datos = json.loads(_desb64(cuerpo))
+        if int(datos["e"]) < time.time() or not str(datos["n"]).isdigit():
+            return None
+        return {"n": str(datos["n"]), "g": int(datos["g"]), "e": int(datos["e"])}
+    except (ValueError, KeyError, TypeError):
+        return None
+
+
+def id_publico(numero: str) -> str:
+    """Identificador opaco de una tienda para la vista de administración (no revela el teléfono)."""
+    return hmac.new(_secreto() or b"sin-secreto", f"id:{numero}".encode(), hashlib.sha256).hexdigest()[:12]
