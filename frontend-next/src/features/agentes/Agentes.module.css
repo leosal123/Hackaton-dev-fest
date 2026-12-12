@@ -1,0 +1,103 @@
+.flujo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nodo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+  padding: var(--e-3) var(--e-4);
+  border: 1.5px solid var(--tono-tinta, var(--linea));
+  border-radius: var(--r-m);
+  background: var(--superficie);
+}
+
+.nodo[data-estado='omitido'] {
+  border-color: var(--linea);
+  color: var(--texto-suave);
+}
+
+.cabeza {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+  align-items: center;
+}
+
+.medidas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2) var(--e-4);
+  margin: 0;
+  color: var(--texto-suave);
+  font-size: var(--t-sm);
+}
+
+.herramientas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.herramientas li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e-2);
+  align-items: center;
+}
+
+.herramientas code {
+  padding: 0 var(--e-1);
+  border-radius: var(--r-s);
+  background: var(--tono-fondo, var(--hundido));
+  color: var(--tono-tinta, var(--texto));
+  font-weight: 700;
+}
+
+.motivo {
+  color: var(--texto-suave);
+  font-size: var(--t-sm);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nodo {
+    animation: entrarPaso var(--dur-3) var(--ease-salida) both;
+  }
+
+  .nodo[data-estado='en_curso'] {
+    animation:
+      entrarPaso var(--dur-3) var(--ease-salida) both,
+      pulsoPaso 1.6s ease-in-out both infinite;
+  }
+}
+
+@keyframes entrarPaso {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pulsoPaso {
+  from,
+  to {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
+}

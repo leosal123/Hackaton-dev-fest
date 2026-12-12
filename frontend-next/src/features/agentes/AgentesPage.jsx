@@ -1,14 +1,14 @@
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { usePanel } from '../../shared/api/consultas.js'
-import { hace } from '../../shared/format/fecha.js'
-import { pasosDeTraza } from '../../shared/negocio/pipeline.js'
+import { useEjecuciones } from '../../shared/api/ejecuciones.js'
+import { useEnVivo } from '../../shared/api/enVivo.js'
 import { tiendaElegida } from '../../shared/sesion/almacen.js'
 import { useSesion } from '../../shared/sesion/SesionContext.jsx'
 import { Aviso } from '../../shared/ui/Aviso.jsx'
-import { Card } from '../../shared/ui/Card.jsx'
+import { Badge } from '../../shared/ui/Badge.jsx'
 import { Empty } from '../../shared/ui/Empty.jsx'
-import { Pipeline } from '../../shared/ui/Pipeline.jsx'
 import estilos from '../../shared/ui/Pagina.module.css'
+import { FlujoEjecucion } from './FlujoEjecucion.jsx'
 
 export function Component() {
   const { tipo } = useSesion()
@@ -33,35 +33,30 @@ export function Component() {
 
 function Agentes({ tienda }) {
   const { data: panel, isPending, error } = usePanel(tienda)
-  if (isPending) return <output>Cargando…</output>
-  if (!panel) return <Aviso tono="stock" icono="error" role="alert">{error?.message}</Aviso>
-  const trazas = panel.vacio ? [] : panel.traza
+  const ejecuciones = useEjecuciones()
+  const enVivo = useEnVivo()
+  const nombre = panel && !panel.vacio ? panel.perfil.nombre || 'la tienda' : 'esta tienda'
 
   return (
     <div className={estilos.pagina}>
       <header className={estilos.encabezado}>
         <div>
           <h1>Agentes</h1>
-          <p className={estilos.subtitulo}>
-            Así procesaron los últimos mensajes de {panel.vacio ? 'esta tienda' : panel.perfil.nombre || 'la tienda'}.
-          </p>
+          <p className={estilos.subtitulo}>Ejecuciones en vivo de {nombre}.</p>
         </div>
-        <Link className={estilos.enlaceBloque} to={tienda ? `/panel?tienda=${encodeURIComponent(tienda)}` : '/panel'}>← Volver al panel</Link>
+        <div className={estilos.encabezado}>
+          <Badge estado={enVivo ? 'ok' : 'en_curso'}>{enVivo ? 'En vivo' : 'Reconectando'}</Badge>
+          <Link className={estilos.enlaceBloque} to={tienda ? `/panel?tienda=${encodeURIComponent(tienda)}` : '/panel'}>← Volver al panel</Link>
+        </div>
       </header>
-      {trazas.length === 0 ? (
-        <Empty icono="agentes" titulo="Aún no hay mensajes procesados" />
+      {error && ejecuciones.length === 0 ? (
+        <Aviso tono="stock" icono="error" role="alert">{error.message}</Aviso>
+      ) : ejecuciones.length === 0 ? (
+        <Empty icono="agentes" titulo={enVivo ? 'Aún no hay ejecuciones' : 'Conectando con los agentes'}>
+          {isPending ? <output>Cargando…</output> : <p>El historial reciente aparece al conectar con los eventos de la tienda.</p>}
+        </Empty>
       ) : (
-        trazas.map((t, i) => (
-          <Card key={t.id} as="article" aria-label={`Mensaje ${hace(t.ts)}`}>
-            <div className={estilos.encabezado}>
-              <h2>{i === 0 ? 'Último mensaje' : `Mensaje ${hace(t.ts)}`}</h2>
-              <span className={estilos.suave}>
-                {t.origen} · intención: {t.intencion || '—'} · {t.ms} ms · {hace(t.ts)}
-              </span>
-            </div>
-            <Pipeline pasos={pasosDeTraza(t)} />
-          </Card>
-        ))
+        ejecuciones.map((ejecucion) => <FlujoEjecucion key={ejecucion.id} ejecucion={ejecucion} enVivo={enVivo} />)
       )}
     </div>
   )

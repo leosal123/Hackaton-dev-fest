@@ -16,4 +16,5 @@ export const estados = {
   propuesta: { tono: 'neutro', etiqueta: 'Propuesta', icono: 'propuesta' },
   aceptada: { tono: 'ganancia', etiqueta: 'Aceptada', icono: 'ok' },
   descartada: { tono: 'stock', etiqueta: 'Descartada', icono: 'error' },
+  interrumpida: { tono: 'stock', etiqueta: 'Interrumpida', icono: 'error' },
 }
