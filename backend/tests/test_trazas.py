@@ -56,7 +56,7 @@ def test_cada_tienda_tiene_su_propia_secuencia():
     ejecucion("ej-1")
     assert ejecucion("ej-9", OTRA) == [1, 2, 3]
     assert {e.data.tienda for e in trazas.leer_eventos(OTRA, 0, 100)} == {OTRA}
-    assert trazas.leer_eventos("desconocida", 0, 100) == []
+    assert trazas.leer_eventos("0123456789ab", 0, 100) == []
 
 
 def test_la_secuencia_continua_tras_reiniciar_el_proceso(monkeypatch):
@@ -174,3 +174,30 @@ def test_la_transaccion_de_firestore_incrementa_seq_escribe_el_evento_y_recorta(
 def test_la_ruta_de_trazas_se_deriva_del_directorio_de_datos_aunque_este_vacio(monkeypatch, valor, esperado):
     monkeypatch.setenv("GEMMYPE_DATA", valor)
     assert str(repo_local.ruta_por_defecto()) == esperado
+
+
+@pytest.mark.parametrize("tienda", ["51900000001", "A1B2C3D4E5F6", "a1b2c3d4e5f", "a1b2c3d4e5f6a", "a1b2c3d4e5fg", ""])
+def test_la_tienda_debe_tener_el_formato_de_id_publico(tienda):
+    with pytest.raises(ValueError, match="tienda"):
+        trazas.leer_eventos(tienda, 0, 10)
+    if tienda:
+        with pytest.raises(ValueError, match="tienda"):
+            trazas.iniciar(inicio("ej-1", tienda))
+    assert not repo_local.RUTA.exists()
+
+
+def test_cada_metodo_exige_su_tipo_de_payload():
+    with pytest.raises(TypeError, match="PayloadInicio"):
+        trazas.iniciar(paso())
+    with pytest.raises(TypeError, match="PayloadPaso"):
+        trazas.paso(fin())
+    with pytest.raises(TypeError, match="PayloadFin"):
+        trazas.finalizar(inicio())
+    assert not repo_local.RUTA.exists()
+
+
+def test_limite_se_acota_y_desde_id_negativo_equivale_a_cero():
+    for _ in range(520):
+        trazas.iniciar(inicio("ej-1"))
+    assert len(trazas.leer_eventos(TIENDA, 0, 100_000)) == 500
+    assert [e.id for e in trazas.leer_eventos(TIENDA, -5, 2)] == [1, 2]
