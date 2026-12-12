@@ -32,6 +32,7 @@ from pydantic import SecretStr
 
 from app import config
 from app.modules.acceso import application as acceso
+from app.modules.agentes.application import Seguimiento
 from app.modules.negocio import application as negocio
 
 log = logging.getLogger("gemmype.wa")
@@ -390,8 +391,16 @@ async def procesar(m: dict[str, Any], consultar: Consultar) -> None:
 
         catalogo, fiados = negocio.contexto_para_ia(est)
         perfil = {**est["perfil"], "rubro_nombre": negocio.NOMBRE_RUBRO.get(est["perfil"].get("rubro") or "")}
-        r = await consultar(texto=texto, catalogo=catalogo, fiados=fiados, media=media, perfil=perfil)
-        await _responder(numero, r, "voz" if tipo == "audio" else "foto" if tipo == "image" else "texto", texto)
+        seguimiento = Seguimiento(acceso.id_publico(numero) if acceso.disponible() else None)
+        await seguimiento.iniciar()
+        try:
+            r = await consultar(texto=texto, catalogo=catalogo, fiados=fiados, media=media, perfil=perfil, seguimiento=seguimiento)
+            await _responder(numero, r, "voz" if tipo == "audio" else "foto" if tipo == "image" else "texto", texto, seguimiento)
+        except Exception:
+            await seguimiento.finalizar("error")
+            raise
+        else:
+            await seguimiento.finalizar("ok")
     except Exception:  # noqa: BLE001 - el dueño siempre recibe una respuesta amable
         log.exception("Error procesando mensaje de WhatsApp")
         if _autorizado(numero):
@@ -470,9 +479,11 @@ def _registrar_entrada(est: dict[str, Any], r: dict[str, Any], origen: str, text
     negocio.log_traza(est, r, origen)
 
 
-async def _responder(numero: str, r: dict[str, Any], origen: str, texto_in: str = "") -> None:
+async def _responder(numero: str, r: dict[str, Any], origen: str, texto_in: str = "", seguimiento: Seguimiento | None = None) -> None:
     ops, conf, bol = r.get("operaciones", []), r.get("confirmacion"), r.get("boleta")
     negocio.transaccion(numero, lambda e: _registrar_entrada(e, r, origen, texto_in))
+    if not ops and seguimiento is not None:
+        await seguimiento.determinista("persistencia", time.perf_counter(), "omitido", "Sin operaciones comerciales que guardar")
     if r.get("intencion") == "consulta" and not ops and not bol:
         est = negocio.snapshot(numero)
         pie = negocio.resumen(est)
@@ -480,7 +491,15 @@ async def _responder(numero: str, r: dict[str, Any], origen: str, texto_in: str 
         return
     partes: list[str] = []
     if ops:
-        lineas, _ = negocio.transaccion(numero, lambda e: negocio.aplicar_ops(e, ops, origen))
+        inicio = time.perf_counter()
+        try:
+            lineas, _ = negocio.transaccion(numero, lambda e: negocio.aplicar_ops(e, ops, origen))
+        except Exception:
+            if seguimiento is not None:
+                await seguimiento.determinista("persistencia", inicio, "error", "Fallo al guardar operaciones")
+            raise
+        if seguimiento is not None:
+            await seguimiento.determinista("persistencia", inicio, "ok", "Operaciones comerciales procesadas")
         partes.append((r.get("respuesta") or "✅ Listo, ya lo anoté:") + "\n" + "\n".join(lineas))
         est = negocio.snapshot(numero)
         for a in est["alertas"][: len(ops)]:
