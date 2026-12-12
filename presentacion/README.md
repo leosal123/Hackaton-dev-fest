@@ -1,6 +1,6 @@
 # GemMype · Presentación DevFest
 
-El [informe sobre las MYPE en el Perú](informe-mypes-peru.md) reúne las cifras oficiales, el alcance de GemMype, la conexión con Gemini y una propuesta de piloto. La presentación resume esos hallazgos en siete diapositivas, con una simulación local de venta y fiado.
+El [informe sobre las MYPE en el Perú](informe-mypes-peru.md) reúne las cifras oficiales, el alcance de GemMype, la conexión con Gemini y una propuesta de piloto. La presentación consta de ocho diapositivas: incluye una simulación local de venta y fiado y un resumen del panel React, los reintentos de WhatsApp y MCP.
 
 ## Abrir la presentación
 
@@ -12,14 +12,14 @@ npm ci
 npm run dev
 ```
 
-Abre la URL que imprime Vite. Usa los botones, las **flechas izquierda/derecha**, **Inicio** y **Fin**. Cada diapositiva tiene un enlace directo en el fragmento de la URL. El icono de la cabecera activa pantalla completa cuando el navegador lo permite. Para exportar a PDF, usa **Imprimir** en el navegador; se incluyen las siete diapositivas y el resultado de la simulación.
+Abre la URL que imprime Vite. Usa los botones, las **flechas izquierda/derecha**, **Inicio** y **Fin**. Cada diapositiva tiene un enlace directo en el fragmento de la URL. El icono de la cabecera activa pantalla completa cuando el navegador lo permite. Para exportar a PDF, usa **Imprimir** en el navegador; se incluyen las ocho diapositivas y el resultado de la simulación.
 
 ```powershell
 npm run build
 npm run preview
 ```
 
-Para publicar la presentación como sitio estático, sirve todo el directorio `dist/`. Después de instalar las dependencias, el deck no necesita CDN, credenciales ni backend. Los enlaces a fuentes externas sí requieren internet.
+Para publicar la presentación como sitio estático, sirve todo el directorio `dist/`. El despliegue integrado documentado en `main` sirve ese compilado bajo `/presentacion/` en Firebase Hosting. Después de compilar, el deck no necesita CDN, credenciales ni backend. Los enlaces a fuentes externas sí requieren internet.
 
 ## Tecnologías
 
