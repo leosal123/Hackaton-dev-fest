@@ -14,12 +14,11 @@ Usa el mismo almacén que el backend: archivo local por defecto, Firestore con G
 
 from __future__ import annotations
 
-import os
 import sys
 import time
 
+from app import config
 from app.modules.negocio import application as negocio
-from app.modules.negocio.infrastructure import repo_json
 
 DEMO_ID = "demo-"
 
@@ -71,7 +70,7 @@ def armar(est: dict, rubro: str, nombre: str, mensajes: list) -> None:
 
 
 def main() -> None:
-    destino = "Firestore" if negocio.USAR_FIRESTORE else f"archivo local {repo_json.RUTA}"
+    destino = "Firestore" if negocio.USAR_FIRESTORE else f"archivo local {config.ajustes().gemmype_data}"
     if "--borrar" in sys.argv:
         print(f"Se eliminarán las tiendas «{DEMO_ID}…» en {destino}.")
         if "--confirmar" not in sys.argv:
@@ -93,6 +92,6 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    if not os.getenv("GEMMYPE_DATA") and not negocio.USAR_FIRESTORE:
+    if config.ajustes().gemmype_data == config.RUTA_ESTADO_POR_DEFECTO and not negocio.USAR_FIRESTORE:
         print("Aviso: se usará el archivo local por defecto.")
     main()
