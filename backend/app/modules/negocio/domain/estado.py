@@ -5,6 +5,7 @@ from typing import Any
 
 from app.modules.negocio.domain.formato import nuevo_id
 from app.modules.negocio.domain.plantillas import PLANTILLAS
+from app.modules.negocio.domain.resumen_diario import completar_acumulado
 from app.shared.reloj import ahora_ms
 
 
@@ -14,10 +15,12 @@ def _perfil_vacio() -> dict[str, Any]:
 
 def estado_inicial(rubro: str | None = None) -> dict[str, Any]:
     inv = json.loads(json.dumps(PLANTILLAS.get(rubro or "", {})))
-    return {"inventario": inv, "fiados": {}, "movimientos": [], "alertas": [], "vistos": [], "pendiente": None,
+    est = {"inventario": inv, "fiados": {}, "movimientos": [], "alertas": [], "vistos": [], "pendiente": None,
             "perfil": _perfil_vacio(), "chat": [], "traza": [], "panel_gen": 0, "mcp_gen": 0,
             "uso": {"dia": "", "n": 0}, "funciones": {}, "funciones_rev": 0, "propuestas_dia": {"dia": "", "n": 0},
             "pendiente_reinicio": None, "claves_idempotencia": [], "creado": ahora_ms()}
+    completar_acumulado(est)
+    return est
 
 
 def normalizar(est: dict[str, Any]) -> dict[str, Any]:
@@ -36,6 +39,7 @@ def normalizar(est: dict[str, Any]) -> dict[str, Any]:
         est.setdefault(k, {})
     for k in ("movimientos", "alertas", "vistos"):
         est.setdefault(k, [])
+    completar_acumulado(est)
     est.setdefault("pendiente", None)
     est.setdefault("pendiente_reinicio", None)  # ms del último /reiniciar a la espera de confirmación
     est.setdefault("claves_idempotencia", [])
@@ -45,14 +49,14 @@ def normalizar(est: dict[str, Any]) -> dict[str, Any]:
 def aplicar_rubro(est: dict[str, Any], rubro: str) -> None:
     """Empieza de cero con el catálogo del rubro elegido (conserva el historial de chat)."""
     nuevo = estado_inicial(rubro)
-    for k in ("inventario", "fiados", "movimientos", "alertas", "pendiente"):
+    for k in ("inventario", "fiados", "movimientos", "movimientos_descartados", "alertas", "pendiente"):
         est[k] = nuevo[k]
     est["perfil"] = {"etapa": "nombre", "rubro": rubro, "nombre": None}
 
 
 def reiniciar(est: dict[str, Any]) -> None:
     nuevo = estado_inicial()
-    for k in ("inventario", "fiados", "movimientos", "alertas", "pendiente", "pendiente_reinicio", "perfil", "traza",
+    for k in ("inventario", "fiados", "movimientos", "movimientos_descartados", "alertas", "pendiente", "pendiente_reinicio", "perfil", "traza",
               "funciones", "funciones_rev", "propuestas_dia"):
         est[k] = nuevo[k]
 

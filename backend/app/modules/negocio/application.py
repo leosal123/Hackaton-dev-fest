@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import Any, TypedDict
 
 from app import config
 from app.modules.negocio.domain.comandos import (
@@ -27,9 +27,9 @@ from app.modules.negocio.domain.formato import fmt
 from app.modules.negocio.domain.operaciones import aplicar_ops
 from app.modules.negocio.domain.plantillas import NOMBRE_RUBRO, PLANTILLAS, RUBROS
 from app.modules.negocio.domain.repositorio import Repositorio
+from app.modules.negocio.domain.resumen_diario import resumen_diario
 from app.modules.negocio.infrastructure.repo_firestore import RepoFirestore
 from app.modules.negocio.infrastructure.repo_json import RepoJson
-from app.shared.reloj import es_hoy
 
 __all__ = [
     "NOMBRE_RUBRO", "PLANTILLAS", "RUBROS", "ClaveReutilizada", "ComandoDuplicado", "ComandoSinEfecto", "RecursoInexistente",
@@ -102,22 +102,32 @@ def enmascarar(numero: str) -> str:
     return ""
 
 
-def kpis_hoy(est: dict[str, Any]) -> dict[str, float]:
-    hoy = [m for m in est["movimientos"] if es_hoy(m["ts"])]
-    suma = lambda tipos: round(sum(m.get("monto") or 0 for m in hoy if m["tipo"] in tipos), 2)  # noqa: E731
-    return {"ventas": suma(("venta", "fiado")), "gastos": suma(("gasto", "compra")),
-            "margen": round(sum(m.get("margen") or 0 for m in hoy if m["tipo"] in ("venta", "fiado")), 2),
-            "por_cobrar": round(sum(est["fiados"].values()), 2)}
+class KpisHoy(TypedDict):
+    ventas: float
+    credito: float
+    gastos: float
+    margen: float
+    por_cobrar: float
+    movimientos: int
+    parcial: bool
 
 
-def ficha(numero: str, est: dict[str, Any], id_publico: str) -> dict[str, Any]:
+def kpis_hoy(est: dict[str, Any], ahora: int | None = None) -> KpisHoy:
+    hoy = resumen_diario(est, ahora)
+    return {"ventas": (hoy["contado"] + hoy["credito"]) / 100, "credito": hoy["credito"] / 100,
+            "gastos": hoy["gastos"] / 100, "margen": hoy["margen"] / 100,
+            "por_cobrar": round(sum(est["fiados"].values()), 2),
+            "movimientos": hoy["movimientos"], "parcial": hoy["parcial"]}
+
+
+def ficha(numero: str, est: dict[str, Any], id_publico: str, ahora: int | None = None) -> dict[str, Any]:
     """Resumen de una tienda para la vista de todas las tiendas (sin chat ni datos de clientes)."""
     perfil = est["perfil"]
     ultima = max([m["ts"] for m in est["movimientos"][:1]] + [c["ts"] for c in est["chat"][:1]] + [0])
     return {"id": id_publico, "nombre": perfil.get("nombre") or "Tienda sin nombre",
             "rubro": perfil.get("rubro"), "rubro_nombre": NOMBRE_RUBRO.get(perfil.get("rubro") or ""),
             "etapa": perfil.get("etapa"), "telefono": enmascarar(numero), "simulada": bool(est.get("demo")),
-            "kpis": kpis_hoy(est), "movimientos": len(est["movimientos"]), "productos": len(est["inventario"]),
+            "kpis": kpis_hoy(est, ahora), "movimientos": len(est["movimientos"]), "productos": len(est["inventario"]),
             "stock_bajo": sum(1 for p in est["inventario"].values() if p["minimo"] > 0 and p["stock"] <= p["minimo"]),
             "ultima": ultima, "creado": est.get("creado", 0)}
 
@@ -146,19 +156,18 @@ def ejecutar_comando(est: dict[str, Any], clave: str, op: dict[str, Any], origen
 
 
 def resumen(est: dict[str, Any]) -> str:
-    hoy = [m for m in est["movimientos"] if es_hoy(m["ts"])]
-    suma = lambda tipos: sum(m.get("monto", 0) for m in hoy if m["tipo"] in tipos)  # noqa: E731
-    contado, credito, gastos = suma(["venta"]), suma(["fiado"]), suma(["gasto", "compra"])
-    margen = sum(m.get("margen", 0) for m in hoy if m["tipo"] in ("venta", "fiado"))
-    por_prod: dict[str, int] = {}
-    for m in hoy:
-        if m.get("producto") and m["tipo"] in ("venta", "fiado"):
-            por_prod[m["producto"]] = por_prod.get(m["producto"], 0) + m["cantidad"]
-    t = (f"📊 Resumen de hoy:\n• Vendiste {fmt(contado + credito)} ({fmt(contado)} al contado y {fmt(credito)} fiado)\n"
-         f"• Gastaste {fmt(gastos)} · ganancia estimada {fmt(margen)}")
+    hoy = resumen_diario(est)
+    contado, credito = hoy["contado"], hoy["credito"]
+    titulo = "Resumen parcial de hoy" if hoy["parcial"] else "Resumen de hoy"
+    t = (f"📊 {titulo}:\n• Vendiste {fmt((contado + credito) / 100)} ({fmt(contado / 100)} al contado y {fmt(credito / 100)} fiado)\n"
+         f"• Gastaste {fmt(hoy['gastos'] / 100)} · ganancia estimada {fmt(hoy['margen'] / 100)}")
+    if hoy["parcial"]:
+        t += "\n• Puede haber movimientos de hoy que el sistema anterior ya no conserva."
+    por_prod = {k: cantidad for k, cantidad in hoy["unidades"].items() if k in est["inventario"]}
     if por_prod:
         k = max(por_prod, key=por_prod.get)  # type: ignore[arg-type]
-        t += f"\n• Lo más vendido: {est['inventario'][k]['nombre']} ({por_prod[k]})"
+        etiqueta = "Lo más vendido según el registro disponible" if hoy["parcial"] else "Lo más vendido"
+        t += f"\n• {etiqueta}: {est['inventario'][k]['nombre']} ({por_prod[k]})"
     deudores = sorted(est["fiados"].items(), key=lambda x: -x[1])
     if deudores:
         t += f"\n\n🧾 Te deben {fmt(sum(v for _, v in deudores))}:\n" + "\n".join(f"• {c}: {fmt(v)}" for c, v in deudores)

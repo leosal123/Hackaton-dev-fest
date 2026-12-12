@@ -6,7 +6,7 @@ const redondear = (n) => Math.round(n * 100) / 100
 
 export const stockBajo = (p) => p.minimo > 0 && p.stock <= p.minimo
 
-const movimientosDeHoy = (d) => d.movimientos.filter((m) => esHoy(m.ts, d.ahora))
+export const movimientosDeHoy = (d) => d.movimientos.filter((m) => esHoy(m.ts, d.ahora))
 
 export function kpisHoy(d) {
   const hoy = movimientosDeHoy(d)
@@ -17,8 +17,7 @@ export function kpisHoy(d) {
     credito: suma(new Set(['fiado'])),
     gastos: suma(SALIDAS),
     margen: suma(VENTAS, 'margen'),
-    porCobrar: redondear(deudas.reduce((a, v) => a + v, 0)),
-    clientes: deudas.length,
+    por_cobrar: redondear(deudas.reduce((a, v) => a + v, 0)),
   }
 }
 

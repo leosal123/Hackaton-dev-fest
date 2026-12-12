@@ -4,6 +4,7 @@ from typing import Any
 
 from app.modules.negocio.domain.formato import fmt, nuevo_id
 from app.modules.negocio.domain.plantillas import armar_producto
+from app.modules.negocio.domain.resumen_diario import conservar_movimiento
 from app.shared.reloj import ahora_ms
 
 
@@ -15,8 +16,7 @@ def aplicar_ops(est: dict[str, Any], ops: list[dict[str, Any]], origen: str) -> 
     creados: set[str] = set()
 
     def mov(**kw: Any) -> None:
-        est["movimientos"].insert(0, {"id": nuevo_id(), "ts": ahora_ms(), "origen": origen, **kw})
-        del est["movimientos"][200:]  # un documento de Firestore admite hasta 1 MiB
+        conservar_movimiento(est, {"id": nuevo_id(), "ts": ahora_ms(), "origen": origen, **kw})
 
     for op in ops:
         tipo = op.get("tipo")
