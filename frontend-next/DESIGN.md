@@ -72,7 +72,7 @@ Las tomó quien implementó B2 sin consultar, porque el encargo lo pedía. El re
    - Registro de exposición de cuarto oscuro: descartado, es disfraz de herramienta. Se toma el conflicto sin color: toda diferencia de estado tiene forma (icono) además de tono.
 4. **Sin comps ni página de decisión.** Modo Operate: se construye en código. El encargo prohibió despachar subagentes y preguntar al usuario.
 5. **Selector de tema de dos estados** (sol o luna) en la cabecera, no tres. Sigue la guía de dark mode toggle: sin valor guardado manda el sistema; si el usuario elige lo opuesto al sistema se guarda, y si vuelve a elegir el mismo que el sistema se borra la preferencia.
-6. **Tema sin scripts en línea.** `public/tema.js` es un script externo y bloqueante de 243 bytes que solo copia la preferencia guardada al `<meta name="color-scheme">`. Cumple la CSP futura (`script-src 'self'`) y evita el destello del tema equivocado.
+6. **Tema sin scripts en línea.** `public/tema.js` es un script externo y bloqueante de 221 bytes que solo copia la preferencia guardada al `<meta name="color-scheme">`. Cumple la CSP futura (`script-src 'self'`) y evita el destello del tema equivocado.
 7. **Navegación móvil.** Barra inferior con cuatro destinos y objetivos de 60 px de alto (zona del pulgar). En 1024 px o más pasa a riel lateral izquierdo.
 8. **Iconos dibujados a mano** en `Icono.jsx`, un solo trazo de 2 px en rejilla de 24, sin librería ni emoji.
 
