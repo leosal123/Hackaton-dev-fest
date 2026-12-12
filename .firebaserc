@@ -1,0 +1,19 @@
+{
+  "projects": {
+    "default": "gdp-event-y37umq",
+    "gdp-event": "gdp-event-y37umq",
+    "proyect-mype": "proyect-mype"
+  },
+  "targets": {
+    "gdp-event-y37umq": {
+      "hosting": {
+        "web": ["gdp-event-y37umq"]
+      }
+    },
+    "proyect-mype": {
+      "hosting": {
+        "web": ["proyect-mype"]
+      }
+    }
+  }
+}

@@ -94,20 +94,16 @@ Desde `backend/`, ejecuta `uv run --locked pytest`, `uv run --locked ruff check 
 
 ## Publicar el frontend en Firebase Hosting
 
-El frontend se abre en [proyect-mype.web.app](https://proyect-mype.web.app/). Firebase Hosting sirve React y reenvía `/api/*` al servicio `gemmype` de Cloud Run en el mismo origen de la SPA. Para este sitio, deja `VITE_API_BASE_URL` sin configurar. Si usas otro hosting sin esa redirección interna, configura `VITE_API_BASE_URL` y agrega el origen de la SPA a `CORS_ORIGINS` del backend.
+El frontend principal se abre en [gdp-event-y37umq.firebaseapp.com](https://gdp-event-y37umq.firebaseapp.com/), el mismo proyecto de Google Cloud donde corre la API. Firebase Hosting sirve React y reenvía `/api/*` al servicio `gemmype` de Cloud Run en el mismo origen de la SPA, así que `VITE_API_BASE_URL` puede quedar sin configurar. Si la configuras con la URL `https://…run.app`, la CSP del hosting ya permite esa conexión; agrega el origen de la SPA a `CORS_ORIGINS` del backend.
 
-Desde la raíz, con Node.js 24 y Firebase CLI autenticada en `proyect-mype`:
+`.firebaserc` asocia el destino de hosting `web` con el sitio de cada proyecto: `gdp-event-y37umq` (predeterminado) y `proyect-mype`. Desde la raíz, con Node.js 24 y Firebase CLI autenticada:
 
 ```powershell
-npm --prefix frontend-next ci
-npm --prefix frontend-next run build
-npm --prefix presentacion ci
-npm --prefix presentacion run build
-Copy-Item -Recurse -LiteralPath presentacion/dist -Destination frontend-next/dist/presentacion
+firebase deploy --only hosting
 firebase deploy --only hosting --project proyect-mype
 ```
 
-La presentación se sirve en `/presentacion/`. Cloud Run tiene su propio despliegue de la API. Para que WhatsApp entregue enlaces de dueño de la SPA, la API debe usar su ruta HTTPS `/panel` como `PANEL_PUBLIC_URL`.
+Antes de publicar, Firebase ejecuta `node scripts/preparar-hosting.mjs`: instala dependencias si faltan, compila `frontend-next` y `presentacion`, y copia la presentación en `frontend-next/dist/presentacion`. La presentación se sirve en `/presentacion/`. Cloud Run tiene su propio despliegue de la API. Para que WhatsApp entregue enlaces de dueño de la SPA, la API debe usar su ruta HTTPS `/panel` como `PANEL_PUBLIC_URL`.
 
 [Guía de despliegue de la API](.docs/backend/despliegue.md)
 
