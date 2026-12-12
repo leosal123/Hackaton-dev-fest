@@ -73,11 +73,13 @@ Si un agente falla, su paso y el `fin` se emiten con `estado = error`. Solo si n
 
 ## Almacenamiento y puerto de trazas
 
-El módulo `backend/app/modules/trazas` expone en `application` las operaciones `iniciar(payload)`, `paso(payload)`, `finalizar(payload)` (devuelven el `seq` asignado) y `leer_eventos(tienda, desde_id, limite)` (eventos con `seq` mayor que `desde_id`, en orden, hasta `limite`).
+El módulo `backend/app/modules/trazas` expone en `application` las operaciones `iniciar(payload)`, `paso(payload)`, `finalizar(payload)` (devuelven el `seq` asignado) `leer_eventos(tienda, desde_id, limite)` (eventos con `seq` mayor que `desde_id`, en orden, hasta `limite`, con un tope de 500) y `desde_ultimas(tienda, n)` (el `seq` anterior al primer evento de las últimas `n` ejecuciones, o 0 si hay menos de `n`; sirve para reproducir las últimas 20 al conectar).
 
 - El estado vive fuera del documento del negocio: `trazas/{tienda}` en Firestore (campos `seq` y el índice de ejecuciones, y la subcolección `eventos` con un documento por `seq`) o `backend/data/trazas.json` en local. Sobrevive a `/reiniciar`.
 - Una transacción incrementa `seq` y escribe el evento. `tienda` es el id público; ningún evento contiene teléfonos.
 - Se conservan las últimas 50 ejecuciones por tienda. Un `inicio` repetido con el mismo `id` no cuenta como otra ejecución.
+- `tienda` debe tener el formato del id público (12 caracteres hexadecimales en minúscula) y cada método exige su tipo de payload.
+- Si falta `PANEL_SECRETO` no existe id público: quien emite trazas debe omitirlas con una advertencia y seguir procesando el mensaje de WhatsApp.
 - Los payloads se validan al construirlos con los modelos de `domain/eventos.py`; el puerto no acepta nada que no los cumpla.
 
 ## Endpoint (implementación posterior)
