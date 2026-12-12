@@ -1,0 +1,170 @@
+import copy
+import json
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
+from conftest import NUMERO
+from pydantic import ValidationError
+
+from app.modules.acceso import application as acceso
+from app.modules.negocio import application as negocio
+from app.modules.trazas import application as trazas
+from app.modules.trazas.domain import indice
+from app.modules.trazas.infrastructure import repo_firestore, repo_local
+
+TIENDA = "a1b2c3d4e5f6"
+OTRA = "f6e5d4c3b2a1"
+
+
+def inicio(id_="ej-1", tienda=TIENDA):
+    return trazas.PayloadInicio(id=id_, tienda=tienda, resumen="Mensaje recibido", ts=1_700_000_000_000, agente=None, modelo=None, ms=0, tokens=None, estado="en_curso", paso=0, herramientas=None)
+
+
+def paso(id_="ej-1", tienda=TIENDA, **cambios):
+    base = dict(
+        id=id_, tienda=tienda, resumen="Percepción lista", ts=1_700_000_000_100, agente="percepcion", modelo="m", ms=10,
+        tokens={"entrada": 1, "salida": 1}, estado="ok", paso=1, herramientas=None,
+    )
+    return trazas.PayloadPaso(**{**base, **cambios})
+
+
+def fin(id_="ej-1", tienda=TIENDA):
+    return trazas.PayloadFin(id=id_, tienda=tienda, resumen="Listo", ts=1_700_000_000_200, agente=None, modelo=None, ms=30, tokens={"entrada": 1, "salida": 1}, estado="ok", paso=0, herramientas=None)
+
+
+def ejecucion(id_, tienda=TIENDA):
+    return [trazas.iniciar(inicio(id_, tienda)), trazas.paso(paso(id_, tienda)), trazas.finalizar(fin(id_, tienda))]
+
+
+def test_seq_es_monotonico_y_los_eventos_se_leen_en_orden_con_su_tipo():
+    assert ejecucion("ej-1") == [1, 2, 3]
+    eventos = trazas.leer_eventos(TIENDA, 0, 100)
+    assert [e.id for e in eventos] == [1, 2, 3]
+    assert [e.event for e in eventos] == ["ejecucion.inicio", "ejecucion.paso", "ejecucion.fin"]
+    assert isinstance(eventos[1], trazas.EjecucionPaso) and eventos[1].data.agente == "percepcion"
+
+
+def test_leer_eventos_respeta_desde_id_y_limite():
+    ejecucion("ej-1")
+    ejecucion("ej-2")
+    assert [e.id for e in trazas.leer_eventos(TIENDA, 2, 100)] == [3, 4, 5, 6]
+    assert [e.id for e in trazas.leer_eventos(TIENDA, 2, 2)] == [3, 4]
+    assert trazas.leer_eventos(TIENDA, 6, 10) == [] and trazas.leer_eventos(TIENDA, 0, 0) == [] and trazas.leer_eventos(TIENDA, 0, -1) == []
+
+
+def test_cada_tienda_tiene_su_propia_secuencia():
+    ejecucion("ej-1")
+    assert ejecucion("ej-9", OTRA) == [1, 2, 3]
+    assert {e.data.tienda for e in trazas.leer_eventos(OTRA, 0, 100)} == {OTRA}
+    assert trazas.leer_eventos("desconocida", 0, 100) == []
+
+
+def test_la_secuencia_continua_tras_reiniciar_el_proceso(monkeypatch):
+    ejecucion("ej-1")
+    monkeypatch.setattr(trazas, "_local", repo_local.RepoTrazasLocal())
+    assert trazas.iniciar(inicio("ej-2")) == 4
+
+
+def test_un_inicio_repetido_con_el_mismo_id_no_cuenta_como_otra_ejecucion():
+    trazas.iniciar(inicio("ej-1"))
+    trazas.iniciar(inicio("ej-1"))
+    todo = json.loads(repo_local.RUTA.read_text(encoding="utf-8"))
+    assert [e["id"] for e in todo[TIENDA]["indice"]["ejecuciones"]] == ["ej-1"] and todo[TIENDA]["indice"]["seq"] == 2
+
+
+def test_conserva_solo_las_ultimas_50_ejecuciones_por_tienda():
+    for i in range(55):
+        ejecucion(f"ej-{i}")
+    ejecucion("ej-otra", OTRA)
+    eventos = trazas.leer_eventos(TIENDA, 0, 1000)
+    ids = {e.data.id for e in eventos}
+    assert len(eventos) == 150 and ids == {f"ej-{i}" for i in range(5, 55)}
+    assert eventos[0].id == 16 and eventos[-1].id == 165
+    assert len(trazas.leer_eventos(OTRA, 0, 100)) == 3
+    assert trazas.iniciar(inicio("ej-55")) == 166
+
+
+def test_los_pasos_de_una_ejecucion_se_conservan_juntos_al_recortar():
+    for i in range(50):
+        trazas.iniciar(inicio(f"ej-{i}"))
+    trazas.paso(paso("ej-49"))
+    trazas.iniciar(inicio("ej-50"))
+    ids = [e.data.id for e in trazas.leer_eventos(TIENDA, 0, 1000)]
+    assert "ej-0" not in ids and ids.count("ej-49") == 2 and len(ids) == 51
+
+
+def test_un_payload_invalido_no_llega_a_escribirse():
+    with pytest.raises(ValidationError):
+        paso(agente="validador", modelo="m")
+    assert not repo_local.RUTA.exists()
+
+
+def test_escrituras_concurrentes_asignan_seq_sin_repetir():
+    with ThreadPoolExecutor(8) as pool:
+        seqs = list(pool.map(lambda i: trazas.iniciar(inicio(f"ej-{i % 40}")), range(120)))
+    assert sorted(seqs) == list(range(1, 121))
+
+
+def test_el_estado_vive_fuera_del_negocio_y_sobrevive_a_reiniciar():
+    tienda = acceso.id_publico(NUMERO)
+    negocio.transaccion(NUMERO, lambda e: negocio.aplicar_rubro(e, "cafeteria"))
+    ejecucion("ej-1", tienda)
+    antes = trazas.leer_eventos(tienda, 0, 100)
+    negocio.transaccion(NUMERO, negocio.reiniciar)
+    assert trazas.leer_eventos(tienda, 0, 100) == antes and trazas.iniciar(inicio("ej-2", tienda)) == 4
+    documento = json.dumps(negocio.leer(NUMERO))
+    assert "ejecucion" not in documento and "trazas" not in documento
+
+
+def test_los_eventos_guardados_no_contienen_telefonos():
+    ejecucion("ej-1", acceso.id_publico(NUMERO))
+    assert NUMERO not in repo_local.RUTA.read_text(encoding="utf-8")
+
+
+class SnapFalso:
+    def __init__(self, datos):
+        self.exists, self._datos = datos is not None, datos
+
+    def to_dict(self):
+        return copy.deepcopy(self._datos)
+
+
+class ColeccionFalsa:
+    def __init__(self, nombre):
+        self.nombre = nombre
+
+    def document(self, id_):
+        return (self.nombre, id_)
+
+
+class RefFalsa:
+    def __init__(self, almacen):
+        self.almacen = almacen
+
+    def get(self, transaction):
+        return SnapFalso(self.almacen.get("indice"))
+
+    def collection(self, nombre):
+        return ColeccionFalsa(nombre)
+
+
+class TxFalsa:
+    def __init__(self, almacen):
+        self.almacen = almacen
+
+    def set(self, destino, datos):
+        self.almacen["indice" if isinstance(destino, RefFalsa) else destino] = copy.deepcopy(datos)
+
+    def delete(self, destino):
+        self.almacen.pop(destino, None)
+
+
+def test_la_transaccion_de_firestore_incrementa_seq_escribe_el_evento_y_recorta():
+    almacen = {}
+    ref = RefFalsa(almacen)
+    for i in range(51):
+        assert repo_firestore.escribir_evento(TxFalsa(almacen), ref, "ejecucion.inicio", inicio(f"ej-{i}")) == i + 1
+    assert almacen["indice"]["seq"] == 51 and len(almacen["indice"]["ejecuciones"]) == indice.RETENCION_EJECUCIONES
+    eventos = {clave for clave in almacen if clave != "indice"}
+    assert ("eventos", "1") not in eventos and ("eventos", "51") in eventos and len(eventos) == 50
+    assert almacen[("eventos", "51")]["event"] == "ejecucion.inicio" and almacen[("eventos", "51")]["data"]["tienda"] == TIENDA

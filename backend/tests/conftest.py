@@ -11,6 +11,8 @@ from app.modules.acceso import application as acceso
 from app.modules.negocio import application as negocio
 from app.modules.negocio.infrastructure import repo_json
 from app.modules.panel import application as panel_api
+from app.modules.trazas import application as trazas
+from app.modules.trazas.infrastructure import repo_local as repo_trazas_local
 from app.modules.whatsapp import application as whatsapp
 
 NUMERO = "51900000001"
@@ -47,6 +49,8 @@ def entorno(monkeypatch, tmp_path):
         monkeypatch.delenv(nombre, raising=False)
     monkeypatch.setattr(repo_json, "RUTA", tmp_path / "estado.json")
     monkeypatch.setattr(negocio, "USAR_FIRESTORE", False)
+    monkeypatch.setattr(repo_trazas_local, "RUTA", tmp_path / "trazas.json")
+    monkeypatch.setattr(trazas, "USAR_FIRESTORE", False)
     _limpiar_estado_en_memoria()
     yield
     _limpiar_estado_en_memoria()
