@@ -1,6 +1,7 @@
 import copy
 import json
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pytest
 from conftest import NUMERO
@@ -177,7 +178,7 @@ def test_la_transaccion_de_firestore_incrementa_seq_escribe_el_evento_y_recorta(
 @pytest.mark.parametrize("valor,esperado", [("", "trazas.json"), ("estado.json", "trazas.json"), ("/tmp/datos/estado.json", "/tmp/datos/trazas.json")])
 def test_la_ruta_de_trazas_se_deriva_del_directorio_de_datos_aunque_este_vacio(monkeypatch, valor, esperado):
     monkeypatch.setenv("GEMMYPE_DATA", valor)
-    assert str(repo_local.ruta_por_defecto()) == esperado
+    assert repo_local.ruta_por_defecto() == Path(esperado)
 
 
 @pytest.mark.parametrize("tienda", ["51900000001", "A1B2C3D4E5F6", "a1b2c3d4e5f", "a1b2c3d4e5f6a", "a1b2c3d4e5fg", ""])
