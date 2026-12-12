@@ -29,7 +29,7 @@ Objetivos:
 4. Cada mensaje genera 1 ejecución con pasos de `percepcion` (si hay media), `orquestador`, `validador` y `persistencia`, cada uno con agente, modelo, ms y tokens.
 5. Ninguna operación se persiste sin pasar por `validador`. Hay un test que intenta saltárselo y falla.
 6. El registro de agentes tiene un test de contrato: cada agente registrado tiene modelo, instrucciones y herramientas declaradas.
-7. `gcloud builds submit` despliega, `/api/salud` responde `ok` en Cloud Run y los logs no muestran errores con un mensaje real.
+7. El pipeline de CD (Plan D, D4/D5) despliega la API desacoplada a Cloud Run (`southamerica-east1`), `/healthz`, `/readyz` y `/api/salud` responden `ok` y los logs estructurados no muestran errores con un mensaje real.
 
 ## Estructura destino
 ```
@@ -109,15 +109,14 @@ backend/
   - Heartbeat cada 15 s.
 - **Commits:** `feat(cola): async webhook processing with Cloud Tasks`, `feat(trazas): stream execution events over SSE`
 
-### A6. Despliegue en Google Cloud (pendiente)
-- `backend/Dockerfile` que solo empaqueta la API, con usuario no root.
-- Eliminar `StaticFiles` de `main.py` y la CSP de rutas `/panel`, que pasa al frontend (Plan B).
-- `cloudbuild.yaml`: build, push a Artifact Registry y deploy a Cloud Run (`southamerica-east1`).
-- Cola de Cloud Tasks creada.
-- Service account con roles mínimos: `aiplatform.user`, `datastore.user`, `secretmanager.secretAccessor` y `cloudtasks.enqueuer`.
+### A6. Corte API-only y configuración GCP (pendiente)
+- `backend/Dockerfile` multi-stage con `uv` que empaqueta **solo la API**, con usuario no root (evolucionando el contenedor base de Plan D1).
+- Eliminar `StaticFiles` de `main.py`, la bandera transitoria `SERVE_STATIC_FRONTEND` y la CSP de rutas `/panel`, que pasa al frontend (Plan B7).
+- Verificar integración de la API con la infraestructura ya aprovisionada en `gdp-event-y37umq` (`southamerica-east1`): cola Cloud Tasks `gemmype-webhooks`, Firestore Native y service account `gemmype-api-sa` (`aiplatform.user`, `datastore.user`, `secretmanager.secretAccessor`, `cloudtasks.enqueuer`).
 - `CORS_ORIGINS` con el dominio de Firebase Hosting.
 - `.env.example` completo: agrega `GEMMYPE_STORE`, `GEMMYPE_DATA`, `TZ_OFFSET_HORAS`, las variables de Vertex y de Cloud Tasks, y `GEMINI_MODEL_*`.
-- **Commit:** `chore(deploy): split API service and add Cloud Build pipeline`
+- **Nota de alcance:** el pipeline automático de build, push a Artifact Registry, rollout `--no-traffic`, smoke test y rollback en Cloud Run se gestiona en **Plan D (`D4` y `D5`)** vía GitHub Actions + WIF (se reemplaza el `cloudbuild.yaml` manual).
+- **Commit:** `chore(deploy): split API-only container and finalize GCP runtime config`
 
 ### A7. Code review y cierre (pendiente)
 - Revisión con `code-review-and-quality` y `security-and-hardening`, verificando las 7 métricas una por una.
@@ -128,7 +127,7 @@ backend/
 ## Archivos afectados
 - **Se mueven o se reemplazan:** `backend/{main,agente,negocio,panel_api,acceso,whatsapp}.py` → `backend/app/**`
 - **Cambian:** `backend/seed_demo.py` (imports), `backend/requirements.txt` → `backend/pyproject.toml`, `backend/.env.example`, `Dockerfile` → `backend/Dockerfile`, `.dockerignore`, `README.md`
-- **Nuevos:** `cloudbuild.yaml`, `backend/openapi.json`, `backend/tests/**`
+- **Nuevos:** `backend/openapi.json`, `backend/tests/**` (pipelines de CD en Plan D: `.github/workflows/*`, `infra/*`)
 
 ## Riesgos
 - Puede que el nombre de modelo `gemini-3.5-*` no esté disponible en Vertex para la región. Los nombres van por variable de entorno y se verifican con context7 o la consola antes de A4.

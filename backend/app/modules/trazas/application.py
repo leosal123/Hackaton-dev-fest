@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import AsyncIterator, Awaitable, Callable
+
 from app import config
 from app.modules.trazas.domain.eventos import (
     EjecucionFin,
@@ -14,12 +16,13 @@ from app.modules.trazas.domain.eventos import (
     agregar_componentes,
 )
 from app.modules.trazas.domain.repositorio import RepositorioTrazas
+from app.modules.trazas.infrastructure import sse
 from app.modules.trazas.infrastructure.repo_firestore import RepoTrazasFirestore
 from app.modules.trazas.infrastructure.repo_local import RepoTrazasLocal
 
 __all__ = [
     "EjecucionFin", "EjecucionInicio", "EjecucionPaso", "EventoEjecucion", "Herramienta", "PayloadFin", "PayloadInicio",
-    "PayloadPaso", "TokensEjecucion", "agregar_componentes", "desde_ultimas", "finalizar", "iniciar", "leer_eventos", "paso",
+    "PayloadPaso", "TokensEjecucion", "agregar_componentes", "desde_ultimas", "finalizar", "iniciar", "leer_eventos", "paso", "transmitir",
 ]
 
 USAR_FIRESTORE = config.ajustes().gemmype_store.lower() == "firestore"
@@ -49,3 +52,7 @@ def desde_ultimas(tienda: str, n: int) -> int:
 
 def leer_eventos(tienda: str, desde_id: int, limite: int) -> list[EventoEjecucion]:
     return _repo().leer_eventos(tienda, desde_id, limite)
+
+
+def transmitir(tienda: str, cursor: int, vigente: Callable[[], Awaitable[bool]]) -> AsyncIterator[str]:
+    return sse.iterar(tienda, cursor, leer_eventos, vigente)

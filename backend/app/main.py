@@ -2,8 +2,8 @@
 GemMype · API (FastAPI).
 
 Arma la aplicación: cabeceras de seguridad, salud, el endpoint del simulador local,
-el webhook de WhatsApp y el panel en vivo. También sirve el frontend, así la demo
-vive en una sola URL de Cloud Run.
+el webhook de WhatsApp y el panel en vivo.
+El frontend se despliega de forma independiente.
 
     modules/agentes   Gemini + validación de lo que propone el modelo
     modules/whatsapp  webhook de Meta, alta de tiendas y respuestas por WhatsApp
@@ -19,20 +19,17 @@ from __future__ import annotations
 
 import json
 import logging
-import posixpath
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from app import config
-from app.modules.agentes.application import MODELO, MensajeRespuesta, consultar_gemini
+from app.modules.agentes.application import MODELO, MensajeRespuesta, consultar_gemini, gemini_disponible
 from app.modules.mcp import application as mcp_app
 from app.modules.panel import application as panel
 from app.modules.trazas.application import agregar_componentes
@@ -47,7 +44,7 @@ MIME_PERMITIDOS = {
     "image/jpeg", "image/png", "image/webp",
     "audio/ogg", "audio/webm", "audio/mpeg", "audio/mp3", "audio/wav", "audio/mp4", "audio/aac",
 }
-ORIGENES = [o.strip() for o in config.ajustes().cors_origins.split(",") if o.strip()]
+ORIGENES = config.origenes_cors(config.ajustes().cors_origins)
 
 
 class SaludRespuesta(BaseModel):
@@ -61,24 +58,17 @@ async def _avisar_funcion(numero: str, texto: str, opciones: list[tuple[str, str
 
 
 mcp_app.configurar_notificador(_avisar_funcion)
+transporte_mcp = mcp_app.TransporteHTTP()
 
 
 @asynccontextmanager
 async def _vida(_aplicacion: FastAPI) -> AsyncIterator[None]:
-    mcp_app.aplicacion_http()
-    administrador = mcp_app.session_manager()
-    administrador._has_started = False
-    async with administrador.run():
+    async with transporte_mcp.vida():
         yield
 
 
 app = FastAPI(title="GemMype API", version="0.1.0", lifespan=_vida)
 app.add_middleware(CORSMiddleware, allow_origins=ORIGENES, allow_methods=["GET", "POST"], allow_headers=["*"])
-
-# CSP solo para el panel (index.html y privacidad.html llevan scripts inline y se romperían).
-CSP_PANEL = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-             "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
-
 
 @app.middleware("http")
 async def cabeceras_seguridad(request: Request, call_next: Any) -> Any:
@@ -92,16 +82,12 @@ async def cabeceras_seguridad(request: Request, call_next: Any) -> Any:
     respuesta.headers["X-Content-Type-Options"] = "nosniff"
     respuesta.headers["Referrer-Policy"] = "no-referrer"
     respuesta.headers["X-Frame-Options"] = "DENY"
-    # Se normaliza la ruta (mayúsculas, «//», «/./») para que /Panel.html o //panel.js no esquiven la CSP.
-    ruta = "/" + posixpath.normpath(request.url.path).lower().lstrip("/")
-    if ruta.startswith("/panel") and not ruta.startswith("/panel/"):
-        respuesta.headers["Content-Security-Policy"] = CSP_PANEL
     return respuesta
 
 
 @app.get("/api/salud", response_model=SaludRespuesta)
 def salud() -> dict[str, Any]:
-    return {"ok": True, "gemini": bool(config.ajustes().gemini_api_key.get_secret_value()), "modelo": MODELO}
+    return {"ok": True, "gemini": gemini_disponible(), "modelo": MODELO}
 
 
 @app.post("/api/mensaje", response_model=MensajeRespuesta, response_model_exclude_unset=True)
@@ -137,7 +123,7 @@ async def mensaje(
 
 app.include_router(whatsapp.crear_router(consultar_gemini))
 app.include_router(panel.router)
-app.mount("/mcp", mcp_app.aplicacion_http())
+app.mount("/mcp", transporte_mcp)
 
 _openapi_base = app.openapi
 
@@ -149,8 +135,3 @@ def _openapi_con_eventos() -> dict[str, Any]:
 
 
 app.openapi = _openapi_con_eventos  # type: ignore[method-assign]
-
-# El backend también sirve el frontend: una sola URL para la demo
-FRONTEND = Path(__file__).resolve().parent.parent.parent / "frontend"
-if FRONTEND.is_dir():
-    app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")

@@ -36,7 +36,7 @@ class ServidorGemMype(MCPServer):
         return fijas + extra
 
     async def _handle_list_tools(self, ctx: Any, params: Any) -> ListToolsResult:
-        return ListToolsResult(tools=await self.list_tools(), ttl_ms=application.revision_actual(), cache_scope="private")
+        return ListToolsResult(tools=await self.list_tools(), ttl_ms=0, cache_scope="private")
 
     async def _handle_list_resources(self, ctx: Any, params: Any) -> ListResourcesResult:
         resultado = await super()._handle_list_resources(ctx, params)

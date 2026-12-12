@@ -28,9 +28,12 @@ ENTORNO = {
     "PANEL_CLAVE": CLAVE_PANEL,
     "PANEL_SECRETO": "secreto-de-panel-muy-largo-123456",
     "PUBLIC_URL": "https://demo.example.run.app",
+    "PANEL_PUBLIC_URL": "https://frontend.example.invalid/",
     "CUOTA_DIA": "40",
     "MCP_ALLOWED_HOSTS": "testserver,localhost:*,127.0.0.1:*",
     "MCP_ALLOWED_ORIGINS": "http://testserver,http://localhost:*,http://127.0.0.1:*",
+    "GEMMYPE_COLA": "inline",
+    "K_SERVICE": "",
 }
 VARIABLES_AUSENTES = ("ENABLE_DEMO_API", "REGISTRO_ABIERTO", "MAX_TIENDAS", "PANEL_NUMERO", "GEMMYPE_STORE")
 
@@ -85,7 +88,7 @@ class GeminiFalso:
         self.respuestas = []
         self.perfil = None
 
-    async def __call__(self, texto, catalogo, fiados, media=None, perfil=None):
+    async def __call__(self, texto, catalogo, fiados, media=None, perfil=None, seguimiento=None):
         self.perfil = perfil
         return self.respuestas.pop(0)
 

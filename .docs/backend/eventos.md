@@ -1,6 +1,6 @@
 # Eventos de traza de ejecución (SSE)
 
-Contrato de los eventos que el panel consume en vivo. Los modelos viven en `backend/app/modules/trazas/domain/eventos.py` y se publican como componentes en `backend/openapi.json` (`PayloadInicio`, `PayloadPaso`, `PayloadFin`, `Herramienta`, `TokensEjecucion`, `EjecucionInicio`, `EjecucionPaso`, `EjecucionFin`). El endpoint `GET /api/panel/eventos` lo implementan las tareas A5 y siguientes; hoy solo existe el contrato. Las invariantes de cada payload se validan en los modelos.
+Contrato de los eventos que el panel consume en vivo. Los modelos viven en `backend/app/modules/trazas/domain/eventos.py` y se publican como componentes en `backend/openapi.json` (`PayloadInicio`, `PayloadPaso`, `PayloadFin`, `Herramienta`, `TokensEjecucion`, `EjecucionInicio`, `EjecucionPaso`, `EjecucionFin`). El endpoint `GET /api/panel/eventos` se implementa en A5 mediante streaming desde el repositorio de trazas. Las invariantes de cada payload se validan en los modelos.
 
 ## Trama
 
@@ -69,7 +69,7 @@ Con un mensaje de solo texto no hay eventos de percepción.
 
 ## Fallos
 
-Si un agente falla, su paso y el `fin` se emiten con `estado = error`. Solo si no hay `fin` se reintenta la ejecución, con un nuevo `inicio`.
+Si un agente falla, su paso y el `fin` se emiten con `estado = error`. Un nuevo `inicio` con el mismo id sustituye la vista anterior. La recuperación automática tras una admisión parcial no está garantizada; véase `cola.md`.
 
 ## Almacenamiento y puerto de trazas
 
@@ -82,7 +82,7 @@ El módulo `backend/app/modules/trazas` expone en `application` las operaciones 
 - Si falta `PANEL_SECRETO` no existe id público: quien emite trazas debe omitirlas con una advertencia y seguir procesando el mensaje de WhatsApp.
 - Los payloads se validan al construirlos con los modelos de `domain/eventos.py`; el puerto no acepta nada que no los cumpla.
 
-## Endpoint (implementación posterior)
+## Endpoint (A5)
 
 `GET /api/panel/eventos`
 
@@ -91,3 +91,5 @@ El módulo `backend/app/modules/trazas` expone en `application` las operaciones 
 - Sin `Last-Event-ID`: al conectar reproduce las últimas 20 ejecuciones y luego sigue en vivo, en orden de `seq`.
 - Con `Last-Event-ID: n`: reanuda con los eventos de `id` mayor que `n`.
 - Latido cada 15 s como comentario SSE (`: ping`).
+
+- El stream consulta el repositorio en lotes de 100 y espera 1 s cuando no quedan eventos. Revalida credenciales y generación del dueño al consultar; finaliza al detectar revocación, caducidad o desconexión. La clave de administrador exige seleccionar una tienda. El consumidor debe reconectar y enviar `Last-Event-ID` de esa misma tienda.

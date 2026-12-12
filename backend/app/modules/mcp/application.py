@@ -5,10 +5,13 @@ from __future__ import annotations
 import json
 import re
 import secrets
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from typing import Any
 
 from mcp.server.mcpserver.exceptions import ToolError
+from starlette.responses import JSONResponse
+from starlette.types import Receive, Scope, Send
 
 from app.modules.agentes.application import validar
 from app.modules.mcp.auth import tienda_actual
@@ -28,7 +31,6 @@ Notificador = Callable[[str, str, list[tuple[str, str]]], Awaitable[None]]
 Constructor = Callable[[str], Awaitable[dict[str, Any]]]
 _notificar: Notificador | None = None
 _constructor: Constructor = desde_gemini
-_http: Any = None
 _servidor: Any = None
 
 
@@ -61,22 +63,54 @@ def obtener_servidor() -> Any:
     return _servidor
 
 
-def aplicacion_http() -> Any:
-    global _http
-    if _http is None:
+class TransporteHTTP:
+    """Transporte stateless con una instancia nueva por ciclo de vida."""
+
+    def __init__(self) -> None:
+        self._app: Any = None
+
+    @asynccontextmanager
+    async def vida(self) -> AsyncIterator[None]:
         from mcp.server.transport_security import TransportSecuritySettings
 
-        _http = obtener_servidor().streamable_http_app(
+        from app.modules.mcp.servidor import construir
+
+        servidor = construir()
+
+        aplicacion = servidor.streamable_http_app(
             streamable_http_path="/",
             json_response=True,
             stateless_http=True,
-            transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
+            transport_security=TransportSecuritySettings(
+                enable_dns_rebinding_protection=False,
+            ),
         )
-    return _http
 
+        async with servidor.session_manager.run():
+            self._app = aplicacion
 
-def session_manager() -> Any:
-    return obtener_servidor().session_manager
+            try:
+                yield
+            finally:
+                self._app = None
+
+    async def __call__(
+        self,
+        scope: Scope,
+        receive: Receive,
+        send: Send,
+    ) -> None:
+        aplicacion = self._app
+
+        if aplicacion is None:
+            respuesta = JSONResponse(
+                {"error": "mcp_no_disponible"},
+                status_code=503,
+            )
+            await respuesta(scope, receive, send)
+            return
+
+        await aplicacion(scope, receive, send)
 
 
 def leer_proyeccion(numero: str) -> dict[str, Any]:

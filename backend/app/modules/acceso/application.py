@@ -80,3 +80,10 @@ def id_publico(numero: str) -> str:
     if not disponible():
         raise SecretoNoConfigurado("PANEL_SECRETO ausente o de menos de 16 caracteres")
     return hmac.new(_secreto(), f"id:{numero}".encode(), hashlib.sha256).hexdigest()[:12]
+
+
+def id_ejecucion(numero: str, mensaje_id: str) -> str:
+    if not disponible():
+        raise SecretoNoConfigurado("PANEL_SECRETO no disponible")
+    datos = json.dumps([numero, mensaje_id], separators=(",", ":")).encode()
+    return hmac.new(_secreto(), b"ejecucion:" + datos, hashlib.sha256).hexdigest()

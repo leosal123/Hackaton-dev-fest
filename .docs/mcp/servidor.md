@@ -48,10 +48,28 @@ Resources, todos `application/json` y de la tienda del token:
 
 Prompts: `cierre_de_caja`, `reponer_stock`, `cobrar_fiados`. Llevan los números como datos y piden al modelo que no invente cifras.
 
-Las listas usan cache hint `private`. `tools/list` usa `funciones_rev` como `ttl_ms`, así el hint cambia cuando el dueño aprueba o rechaza una función. No hay caché de proceso por URI: la misma `tienda://inventario` no se comparte entre tiendas. Las tools `custom_*` se arman en cada request.
+Las listas usan cache hint `private`. `tools/list` utiliza `ttl_ms=0` para consultar siempre las herramientas vigentes de cada tienda. No hay caché de proceso por URI: la misma `tienda://inventario` no se comparte entre tiendas. Las tools `custom_*` se arman en cada request.
 
 ## Límites conocidos
 
 - El prototipo usa un bearer por tienda, no OAuth 2.1.
 - `server/discover` anuncia `2026-07-28` y `serverInfo` GemMype. El cliente en memoria del SDK no pasa por el HTTP, así que el 401 se prueba contra la app montada.
 - La prueba con Cloudflare Tunnel, MCP Inspector y `claude mcp add` no se ejecutó en este entorno. El procedimiento está en [tunel-local.md](tunel-local.md).
+
+
+## Integración con los planes A4, A5 y A6
+
+- Google ADK: 2.10.0.
+- MCP SDK: 2.3.0.
+- Dependencias reproducibles mediante uv.lock.
+- El transporte HTTP se crea por ciclo de vida de FastAPI.
+- El constructor utiliza Vertex AI cuando
+  GOOGLE_GENAI_USE_VERTEXAI está habilitado.
+- Google AI Studio permanece disponible para desarrollo local.
+- PUBLIC_URL identifica el backend y el endpoint MCP.
+- PANEL_PUBLIC_URL identifica el frontend React.
+- La validación real de Vertex AI y del cliente MCP externo
+  requiere infraestructura y credenciales autorizadas.
+
+SequentialAgent permanece disponible en ADK 2.10.0,
+aunque está deprecado. Su migración se evaluará por separado.
