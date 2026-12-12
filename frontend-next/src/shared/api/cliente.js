@@ -1,3 +1,5 @@
+const BASE_API = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '')
+
 export class ErrorApi extends Error {
   constructor(status, mensaje) {
     super(mensaje)
@@ -17,7 +19,7 @@ const MENSAJES = {
 export async function pedir(ruta, { cabeceras = {}, metodo = 'GET', cuerpo, formulario, senal } = {}) {
   let respuesta
   try {
-    respuesta = await fetch(ruta, {
+    respuesta = await fetch(`${BASE_API}${ruta}`, {
       method: metodo,
       cache: 'no-store',
       credentials: 'omit',
@@ -32,6 +34,9 @@ export async function pedir(ruta, { cabeceras = {}, metodo = 'GET', cuerpo, form
   if (!respuesta.ok) {
     const detalle = typeof datos?.detail === 'string' ? datos.detail : null
     throw new ErrorApi(respuesta.status, detalle ?? MENSAJES[respuesta.status] ?? 'Algo salió mal en el servidor.')
+  }
+  if (datos === null) {
+    throw new ErrorApi(respuesta.status, 'El servidor no devolvió una respuesta JSON válida.')
   }
   return datos
 }
