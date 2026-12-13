@@ -1,6 +1,6 @@
 # GemMype · Presentación DevFest
 
-El [informe sobre las MYPE en el Perú](informe-mypes-peru.md) reúne las cifras oficiales, el alcance de GemMype, la conexión con Gemini y una propuesta de piloto. La presentación consta de ocho diapositivas: incluye una simulación local de venta y fiado y un resumen del panel React, los reintentos de WhatsApp y MCP.
+El [informe sobre las MYPE en el Perú](informe-mypes-peru.md) reúne las cifras oficiales, el alcance de GemMype, la conexión con Gemini y una propuesta de piloto. La presentación consta de cuatro diapositivas: la promesa, la brecha, el paso del mensaje al registro —con una simulación local de venta y fiado— y el cierre, con el estado del prototipo, lo que falta medir y las fuentes.
 
 ## Abrir la presentación
 
@@ -12,7 +12,7 @@ npm ci
 npm run dev
 ```
 
-Abre la URL que imprime Vite. Usa los botones, las **flechas izquierda/derecha**, **Inicio** y **Fin**. Cada diapositiva tiene un enlace directo en el fragmento de la URL. El icono de la cabecera activa pantalla completa cuando el navegador lo permite. Para exportar a PDF, usa **Imprimir** en el navegador; se incluyen las ocho diapositivas y el resultado de la simulación.
+Abre la URL que imprime Vite. Usa los botones, las **flechas izquierda/derecha**, **Inicio** y **Fin**. Cada diapositiva tiene un enlace directo en el fragmento de la URL. El icono de la cabecera activa pantalla completa cuando el navegador lo permite. Para exportar a PDF, usa **Imprimir** en el navegador; se incluyen las cuatro diapositivas y el resultado de la simulación.
 
 ```powershell
 npm run build

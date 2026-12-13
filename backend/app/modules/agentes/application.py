@@ -12,18 +12,19 @@ from app.modules.agentes.domain.validacion import validar
 from app.modules.agentes.infrastructure.herramientas import HERRAMIENTAS
 from app.modules.agentes.infrastructure.pipeline import ejecutar_pipeline
 from app.modules.agentes.infrastructure.telemetria import Seguimiento
+from app.shared.modelos import PRIMARIO
 
 __all__ = ["HERRAMIENTAS", "MODELO", "MensajeRespuesta", "Seguimiento", "consultar_gemini", "gemini_disponible", "validar"]
 
 log = logging.getLogger("gemmype.agente")
-MODELO = config.ajustes().gemini_model_orquestador or config.ajustes().gemini_model
+MODELO = PRIMARIO
 
 
 def gemini_disponible() -> bool:
     ajustes = config.ajustes()
     if ajustes.google_genai_use_vertexai:
         return bool(ajustes.google_cloud_project and ajustes.google_cloud_location)
-    return bool(ajustes.gemini_api_key.get_secret_value())
+    return bool(config.proveedores(ajustes))
 
 
 async def consultar_gemini(texto: str, catalogo: dict[str, Any], fiados: dict[str, Any], media: tuple[bytes, str] | None = None,
@@ -31,15 +32,16 @@ async def consultar_gemini(texto: str, catalogo: dict[str, Any], fiados: dict[st
                           modelos: dict[str, Any] | None = None) -> dict[str, Any]:
     t0 = time.perf_counter()
     ajustes = config.ajustes()
-    modelo = ajustes.gemini_model_orquestador or ajustes.gemini_model
     propia = seguimiento is None
     seguimiento = seguimiento or Seguimiento()
     await seguimiento.iniciar()
     try:
         if modelos is None and not gemini_disponible():
-            raise HTTPException(503, "Configura las credenciales de Gemini o el proyecto y la ubicacion de Vertex AI.")
-        resultado = await ejecutar_pipeline(texto, catalogo, fiados, media, perfil, ajustes.gemini_model_percepcion, modelo, seguimiento, modelos)
-        resultado.update({"modelo": modelo, "ms": round((time.perf_counter() - t0) * 1000)})
+            if ajustes.google_genai_use_vertexai:
+                raise HTTPException(503, "Configura el proyecto y la ubicacion de Vertex AI.")
+            raise HTTPException(503, "Configura GEMINI_API_KEY de Google AI Studio.")
+        resultado = await ejecutar_pipeline(texto, catalogo, fiados, media, perfil, MODELO, MODELO, seguimiento, modelos)
+        resultado.update({"modelo": seguimiento.modelo_efectivo or MODELO, "ms": round((time.perf_counter() - t0) * 1000)})
     except HTTPException:
         if propia:
             await seguimiento.finalizar("error")

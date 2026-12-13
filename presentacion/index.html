@@ -26,7 +26,7 @@
             <p class="eyebrow">01 / GemMype · DevFest</p>
             <h1 id="titulo" tabindex="-1">Del chat<br />al <em>registro.</em></h1>
             <p class="lead">La bodega habla por WhatsApp. GemMype convierte lo que cuenta en ventas, stock y fiados que puede consultar.</p>
-            <a class="action inline-flex items-center gap-3" href="#panorama">Ver el contexto <span aria-hidden="true">→</span></a>
+            <a class="action inline-flex items-center gap-3" href="#brecha">Ver la brecha <span aria-hidden="true">→</span></a>
           </div>
           <div class="hero-visual relative grid place-items-center" aria-hidden="true">
             <div class="orbit-grid"></div>
@@ -44,105 +44,62 @@
         </div>
       </section>
 
-      <section id="panorama" class="slide paper" aria-labelledby="mercado">
+      <section id="brecha" class="slide paper" aria-labelledby="mercado">
         <div class="frame">
-          <p class="eyebrow">02 / Brecha tecnológica</p>
+          <p class="eyebrow">02 / Brecha y respuesta</p>
           <h2 id="mercado" tabindex="-1">El teléfono ya está.<br />La computadora, no.</h2>
           <div class="stat-grid grid gap-3 md:grid-cols-3">
-            <article class="stat"><strong>8,2 %</strong><p>De los hogares rurales tenía computadora en el I trimestre de 2025.</p><a href="#fuentes">INEI · ENAHO ↘</a></article>
-            <article class="stat"><strong>95,4 %</strong><p>De los hogares tenía smartphone al cierre de 2025. En el nivel DE, 74,3 %.</p><a href="#fuentes">OSIPTEL ↘</a></article>
-            <article class="stat"><strong>20,5 %</strong><p>De los hogares rurales tenía internet en el hogar en el I trimestre de 2025.</p><a href="#fuentes">INEI · ENAHO ↘</a></article>
+            <article class="stat"><strong>8,2 %</strong><p>De los hogares rurales tenía computadora en el I trimestre de 2025. El registro entra por el celular.</p><a href="#cierre">INEI · ENAHO ↘</a></article>
+            <article class="stat"><strong>95,4 %</strong><p>De los hogares tenía smartphone al cierre de 2025. En el nivel DE, 74,3 %. El 96 % de los internautas ya usa mensajería.</p><a href="#cierre">OSIPTEL ↘</a></article>
+            <article class="stat"><strong>20,5 %</strong><p>De los hogares rurales tenía internet en el hogar. GemMype necesita conexión; la cifra no mide los datos móviles.</p><a href="#cierre">INEI · ENAHO ↘</a></article>
           </div>
-          <p class="annotation">Son hogares, no empresas. La encuesta TIC del INEI, ejercicio 2022, observa 94 743 firmas con ventas mayores a 150 UIT y deja fuera a la microempresa.</p>
+          <p class="annotation">Son hogares, no empresas. La encuesta TIC del INEI, ejercicio 2022, observa 94 743 firmas con ventas mayores a 150 UIT y deja fuera a la microempresa. WhatsApp ocupa el lugar del sistema: registra venta, compra, conteo, gasto, fiado y abono, y no emite factura electrónica.</p>
         </div>
       </section>
 
-      <section id="mostrador" class="slide mint" aria-labelledby="aporte">
+      <section id="flujo" class="slide ink" aria-labelledby="modelo">
         <div class="frame">
-          <p class="eyebrow">03 / Dónde actúa GemMype</p>
-          <h2 id="aporte" tabindex="-1">WhatsApp ocupa<br />el lugar del sistema.</h2>
-          <div class="ledger grid gap-x-8 md:grid-cols-2">
-            <article><span>01</span><div><h3>Sin computadora nueva</h3><p>El registro entra por el celular. Responde al 8,2 % rural con computadora, no a una app de escritorio.</p></div></article>
-            <article><span>02</span><div><h3>En el chat que ya usan</h3><p>El 96 % de los internautas usa internet para redes y mensajería. GemMype convierte ese mensaje en una operación.</p></div></article>
-            <article><span>03</span><div><h3>Inventario, no solo el comprobante</h3><p>Registra venta, compra, conteo, gasto, fiado y abono. No emite factura electrónica.</p></div></article>
-            <article><span>04</span><div><h3>La conexión sigue siendo el límite</h3><p>GemMype necesita internet. El 20,5 % mide conexión en el hogar rural, no el alcance de los datos móviles.</p></div></article>
-          </div>
-        </div>
-      </section>
-
-      <section id="gemini" class="slide ink" aria-labelledby="modelo">
-        <div class="frame">
-          <p class="eyebrow">04 / La pieza multimodal</p>
+          <p class="eyebrow">03 / Del mensaje al registro</p>
           <h2 id="modelo" tabindex="-1">Gemini interpreta.<br /><em>GemMype valida.</em></h2>
-          <ol class="pipeline grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <li><span>01 / ENTRADA</span><h3>WhatsApp</h3><p>El dueño envía texto, audio o foto. La API verifica la firma de Meta y admite el mensaje.</p></li>
-            <li><span>02 / PROPUESTA</span><h3>Gemini</h3><p>El flujo de agentes interpreta el mensaje con el catálogo y propone una o más operaciones.</p></li>
-            <li><span>03 / CONTROL</span><h3>GemMype</h3><p>Comprueba productos, cantidades y montos. Si una boleta es ambigua, pide confirmación.</p></li>
-            <li><span>04 / RESULTADO</span><h3>Registro</h3><p>El backend confirma lo que quedó guardado. El panel React muestra el resultado al actualizarse.</p></li>
-          </ol>
-          <p class="annotation">La integración ocurre en el servidor. La tienda solo conversa por WhatsApp; Gemini no escribe en la base de datos.</p>
-        </div>
-      </section>
-
-      <section id="demo" class="slide paper" aria-labelledby="ejemplo">
-        <div class="frame grid items-center gap-8 lg:grid-cols-[.95fr_1.05fr]">
-          <div>
-            <p class="eyebrow">05 / Simulación en el pitch</p>
-            <h2 id="ejemplo" tabindex="-1">Un audio,<br />dos movimientos.</h2>
-            <p class="lead">Una venta al contado y un fiado pueden llegar en el mismo mensaje. Así se vería el registro si el catálogo y las cantidades pasan la validación.</p>
+          <div class="flow">
+            <ol class="pipeline">
+              <li><span>01 / ENTRADA</span><h3>WhatsApp</h3><p>Texto, audio o foto. La API verifica la firma de Meta y admite el mensaje.</p></li>
+              <li><span>02 / PROPUESTA</span><h3>Gemini</h3><p>Interpreta el mensaje con el catálogo y propone una o más operaciones.</p></li>
+              <li><span>03 / CONTROL</span><h3>GemMype</h3><p>Comprueba productos, cantidades y montos. Si hay duda, pide confirmación.</p></li>
+              <li><span>04 / RESULTADO</span><h3>Registro</h3><p>El backend confirma lo guardado. El panel lo muestra al actualizarse.</p></li>
+            </ol>
+            <figure class="demo-board">
+              <figcaption class="ticket-label">UN AUDIO, DOS MOVIMIENTOS <span>●</span></figcaption>
+              <blockquote>«Vendí dos leches y le fié un arroz a Rosa».</blockquote>
+              <button type="button" class="action demo-trigger" aria-controls="resultado" aria-expanded="false" hidden>Ver resultado <span aria-hidden="true">→</span></button>
+              <div id="resultado" class="demo-result">
+                <div><span>Venta al contado</span><strong>2 leches</strong></div>
+                <div><span>Fiado a Rosa</span><strong>1 arroz</strong></div>
+                <p>Ejemplo ilustrativo · no llama a la API ni escribe datos.</p>
+              </div>
+            </figure>
           </div>
-          <figure class="demo-board">
-            <figcaption class="ticket-label">CONVERSACIÓN DE EJEMPLO <span>●</span></figcaption>
-            <blockquote>«Vendí dos leches y le fié un arroz a Rosa».</blockquote>
-            <button type="button" class="action demo-trigger" aria-controls="resultado" aria-expanded="false" hidden>Ver resultado <span aria-hidden="true">→</span></button>
-            <div id="resultado" class="demo-result">
-              <div><span>Venta al contado</span><strong>2 leches</strong></div>
-              <div><span>Fiado a Rosa</span><strong>1 arroz</strong></div>
-              <p>Ejemplo ilustrativo · no llama a la API ni escribe datos.</p>
-            </div>
-          </figure>
+          <p class="annotation">La tienda solo conversa por WhatsApp. Gemini no escribe en la base de datos.</p>
         </div>
       </section>
 
-      <section id="implementacion" class="slide ink" aria-labelledby="estado-producto">
+      <section id="cierre" class="slide ink" aria-labelledby="referencias">
         <div class="frame">
-          <p class="eyebrow">06 / Estado del producto</p>
-          <h2 id="estado-producto" tabindex="-1">Una tienda.<br /><em>Un solo registro.</em></h2>
-          <ul class="pipeline grid gap-3 md:grid-cols-3">
-            <li><span>01 / PANEL REACT</span><h3>Consulta desde el chat</h3><p>Con el comando <code>panel</code>, el dueño recibe un enlace a su inventario, fiados y movimientos.</p></li>
-            <li><span>02 / REINTENTOS</span><h3>Un mensaje, sin duplicados</h3><p>Si se interrumpe el procesamiento, el backend puede reintentarlo sin volver a aplicar un movimiento ya guardado.</p></li>
-            <li><span>03 / MCP OPCIONAL</span><h3>Clientes por tienda</h3><p>Un cliente compatible consulta u opera la tienda autorizada. Las funciones a medida solo leen y requieren aprobación del dueño.</p></li>
-          </ul>
-          <p class="annotation">Firebase Hosting sirve el panel React; Cloud Run ejecuta la API. <a class="underline underline-offset-4" href="https://github.com/leosal123/Hackaton-dev-fest/blob/b9e5353/.docs/backend/arquitectura.md">Arquitectura de la revisión consultada ↗</a></p>
-        </div>
-      </section>
-
-      <section id="piloto" class="slide mint" aria-labelledby="medicion">
-        <div class="frame">
-          <p class="eyebrow">07 / Próximo paso</p>
-          <h2 id="medicion" tabindex="-1">Lo que falta demostrar<br />en tiendas reales.</h2>
-          <div class="ledger grid gap-x-8 md:grid-cols-2">
-            <article><span>01</span><div><h3>Dispositivo y conexión</h3><p>¿Registran con el celular que ya tenían? ¿Qué movimientos se pierden por falta de datos?</p></div></article>
-            <article><span>02</span><div><h3>Exactitud</h3><p>¿Cuántos registros requieren corrección y cuánto se aleja el stock del conteo físico?</p></div></article>
-            <article><span>03</span><div><h3>Uso sostenido</h3><p>¿Qué tiendas siguen usando el producto y qué abandonan: texto, audio o foto?</p></div></article>
-            <article><span>04</span><div><h3>Costo</h3><p>¿Cuánto cuesta por tienda activa, contando la mensajería, Gemini y el soporte?</p></div></article>
-          </div>
-          <p class="annotation">Prototipo conectado a internet. No se ha medido el ahorro ni se ofrece cumplimiento tributario o facturación.</p>
-        </div>
-      </section>
-
-      <section id="fuentes" class="slide ink" aria-labelledby="referencias">
-        <div class="frame">
-          <p class="eyebrow">08 / Fuentes y alcance</p>
+          <p class="eyebrow">04 / Prototipo y fuentes</p>
           <h2 id="referencias" tabindex="-1">Menos pasos para registrar.<br /><em>Más claridad para decidir.</em></h2>
-          <ul class="sources grid gap-3 md:grid-cols-2">
-            <li><a href="https://www.gob.pe/institucion/inei/noticias/1195629-inei-58-9-de-los-hogares-del-pais-tiene-acceso-a-internet-en-el-primer-trimestre-de-2025"><span>01 / INEI</span>Internet y computadora en hogares, 2025 <b aria-hidden="true">↗</b></a></li>
-            <li><a href="https://www.gob.pe/institucion/osiptel/noticias/1395584-erestel-2025-cada-vez-mas-hogares-peruanos-cuentan-con-un-smartphone-cuantos-tienen"><span>02 / OSIPTEL</span>Smartphone en hogares, cierre de 2025 <b aria-hidden="true">↗</b></a></li>
-            <li><a href="https://www.gob.pe/institucion/inei/informes-publicaciones/7457052-peru-tecnologias-de-informacion-y-comunicacion-en-las-empresas-2022"><span>03 / INEI</span>TIC empresariales, ejercicio 2022 <b aria-hidden="true">↗</b></a></li>
-            <li><a href="./informe-mypes-peru.md" download="informe-mypes-peru.md"><span>04 / GEMMYPE</span>Descargar el informe completo <b aria-hidden="true">↓</b></a></li>
+          <ul class="pipeline grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            <li><span>01 / YA ESTÁ</span><h3>Una tienda, un registro</h3><p>Con <code>panel</code>, el dueño abre inventario, fiados y movimientos. Un reintento no duplica lo ya guardado.</p></li>
+            <li><span>02 / YA ESTÁ</span><h3>MCP, si el dueño aprueba</h3><p>Un cliente compatible consulta la tienda autorizada. Las funciones a medida solo leen.</p></li>
+            <li><span>03 / FALTA MEDIR</span><h3>Uso en el mostrador</h3><p>¿Registran con el celular que ya tenían? ¿Cuánto hay que corregir? ¿Qué canal abandonan?</p></li>
+            <li><span>04 / FALTA MEDIR</span><h3>Costo y conexión</h3><p>¿Qué se pierde sin datos y cuánto cuesta por tienda activa, entre mensajería, Gemini y soporte?</p></li>
           </ul>
-          <p class="annotation">El informe separa hogares, internautas y empresas, y explica qué indicador ataca cada función de GemMype.</p>
-          <a class="action inline-flex items-center gap-3" href="#inicio">Volver a la portada <span aria-hidden="true">↑</span></a>
+          <p class="annotation">Prototipo con internet. Firebase Hosting sirve el panel y Cloud Run ejecuta la API. No se ha medido el ahorro ni se ofrece facturación. <a href="https://github.com/leosal123/Hackaton-dev-fest/blob/b9e5353/.docs/backend/arquitectura.md">Arquitectura de la revisión consultada ↗</a></p>
+          <ul class="sources grid gap-3 md:grid-cols-4">
+            <li><a href="https://www.gob.pe/institucion/inei/noticias/1195629-inei-58-9-de-los-hogares-del-pais-tiene-acceso-a-internet-en-el-primer-trimestre-de-2025"><span>01 / INEI</span>Hogares, 2025 <b aria-hidden="true">↗</b></a></li>
+            <li><a href="https://www.gob.pe/institucion/osiptel/noticias/1395584-erestel-2025-cada-vez-mas-hogares-peruanos-cuentan-con-un-smartphone-cuantos-tienen"><span>02 / OSIPTEL</span>Smartphone, 2025 <b aria-hidden="true">↗</b></a></li>
+            <li><a href="https://www.gob.pe/institucion/inei/informes-publicaciones/7457052-peru-tecnologias-de-informacion-y-comunicacion-en-las-empresas-2022"><span>03 / INEI</span>TIC empresas, 2022 <b aria-hidden="true">↗</b></a></li>
+            <li><a href="./informe-mypes-peru.md" download="informe-mypes-peru.md"><span>04 / GEMMYPE</span>Informe completo <b aria-hidden="true">↓</b></a></li>
+          </ul>
         </div>
       </section>
     </main>

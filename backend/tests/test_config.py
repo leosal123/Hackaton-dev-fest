@@ -9,7 +9,7 @@ def test_los_valores_por_defecto_son_los_de_siempre(monkeypatch):
         monkeypatch.delenv(nombre, raising=False)
     a = config.ajustes()
     assert a.gemmype_data.parts[-2:] == ("data", "estado.json") and a.gemmype_data.parent.parent.name == "backend"
-    assert (a.gemmype_store, a.tz_offset_horas, a.enable_demo_api, a.gemini_model, a.whatsapp_api_version) == ("archivo", "-5", "0", "gemini-3.5-flash-lite", "v22.0")
+    assert (a.gemmype_store, a.tz_offset_horas, a.enable_demo_api, a.gemini_model, a.whatsapp_api_version) == ("archivo", "-5", "0", "gemini-3.8-flash", "v22.0")
     assert (a.max_tiendas, a.cuota_dia, a.registro_abierto, a.panel_clave.get_secret_value()) == ("50", "150", "", "")
 
 

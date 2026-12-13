@@ -34,6 +34,7 @@ class Seguimiento:
         self.activos: dict[str, Medicion] = {}
         self.entrada = self.salida = 0
         self.iniciado = self.finalizado = False
+        self.modelo_efectivo: str | None = None
 
     def encabezado(self, resumen: str) -> dict[str, Any]:
         return {"id": self.id, "tienda": self.tienda, "resumen": resumen[:300], "ts": int(time.time() * 1000)}
@@ -62,8 +63,12 @@ class Seguimiento:
                                 agente=agente, modelo=modelo, ms=0, tokens=None, estado="en_curso", paso=med.paso, herramientas=None)
         self.activos[agente].llamadas += 1
 
-    def despues_modelo(self, agente: str, usage: Any) -> None:
+    def despues_modelo(self, agente: str, usage: Any, modelo: str | None = None) -> None:
         med = self.activos[agente]
+        if modelo:
+            med.modelo = modelo
+            if agente == "orquestador":
+                self.modelo_efectivo = modelo
         if usage is not None:
             entrada = usage.prompt_token_count
             salida = usage.candidates_token_count

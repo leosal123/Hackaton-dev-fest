@@ -19,7 +19,10 @@ class Ajustes(BaseSettings):
     cors_origins: str = "http://localhost:8000,http://127.0.0.1:8000,http://localhost:5173,http://127.0.0.1:5173"
     enable_demo_api: str = "0"
     gemini_api_key: SecretStr = SecretStr("")
-    gemini_model: str = "gemini-3.5-flash-lite"
+    gemini_api_key_1: SecretStr = SecretStr("")
+    gemini_api_key_2: SecretStr = SecretStr("")
+    opencode_go: SecretStr = SecretStr("")
+    gemini_model: str = "gemini-3.8-flash"
     gemini_model_percepcion: str = "gemini-3.5-flash"
     gemini_model_orquestador: str = ""
     google_genai_use_vertexai: bool = False
@@ -51,6 +54,31 @@ class Ajustes(BaseSettings):
 
 def ajustes() -> Ajustes:
     return Ajustes()
+
+
+def proveedores(ajustes: Ajustes) -> list[tuple[str, str]]:
+    if ajustes.google_genai_use_vertexai:
+        clave = ajustes.opencode_go.get_secret_value().strip()
+        return [("OPENCODE_GO", clave)] if clave else []
+    candidatos = (
+        ("GEMINI_API_KEY_2", ajustes.gemini_api_key_2.get_secret_value().strip()),
+        ("OPENCODE_GO", ajustes.opencode_go.get_secret_value().strip()),
+        (
+            "GEMINI_API_KEY",
+            ajustes.gemini_api_key.get_secret_value().strip() or ajustes.gemini_api_key_1.get_secret_value().strip(),
+        ),
+    )
+    resultado: list[tuple[str, str]] = []
+    vistas_gemini: set[str] = set()
+    for nombre, valor in candidatos:
+        if not valor:
+            continue
+        if nombre != "OPENCODE_GO":
+            if valor in vistas_gemini:
+                continue
+            vistas_gemini.add(valor)
+        resultado.append((nombre, valor))
+    return resultado
 
 
 def _url_http(valor: str) -> SplitResult | None:
